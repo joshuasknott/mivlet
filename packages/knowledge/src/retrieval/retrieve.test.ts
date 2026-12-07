@@ -164,6 +164,15 @@ describe("retrieve — non-Latin queries", () => {
     });
     expect(result.citations[0].snippet).toContain("東京会議");
   });
+
+  it("anchors the snippet on the quarter, not an earlier digit", async () => {
+    const text = `2024年度の計画。${"前置き。".repeat(100)}第4四半期の売上は好調でした。`;
+    const result = await retrieve([src(makeSource({ id: "ja" }), [makeChunk("ja", 0, text)])], {
+      query: "第4四半期",
+      snippetChars: 60
+    });
+    expect(result.citations[0].snippet).toContain("第4四半期");
+  });
 });
 
 describe("retrieve — citations integrity", () => {
