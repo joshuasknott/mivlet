@@ -15,15 +15,16 @@ const UNSPACED_RUN_PATTERN =
   /([\p{Script_Extensions=Han}\p{Script_Extensions=Hiragana}\p{Script_Extensions=Katakana}\p{Script_Extensions=Hangul}]+)/u;
 
 /**
- * Tokenize for lexical matching: lowercase, split on anything that is not a
- * letter, mark or digit in any script, drop 1-char noise. Han, kana and Hangul
- * are written without spaces between words, so their runs become overlapping
- * character bigrams (a lone character stays a unigram); letters or digits
- * attached to such a run, like the 4 in 第4四半期, are kept whatever their length.
+ * Tokenize for lexical matching: NFC-normalize, lowercase, split on anything
+ * that is not a letter, mark or digit in any script, drop 1-char noise. Han,
+ * kana and Hangul are written without spaces between words, so their runs
+ * become overlapping character bigrams (a lone character stays a unigram);
+ * letters or digits attached to such a run, like the 4 in 第4四半期, are kept
+ * whatever their length.
  */
 export function tokenize(value: string): string[] {
   const tokens: string[] = [];
-  for (const word of value.toLowerCase().split(NON_WORD_PATTERN)) {
+  for (const word of value.normalize("NFC").toLowerCase().split(NON_WORD_PATTERN)) {
     if (!UNSPACED_RUN_PATTERN.test(word)) {
       if (word.length > 1) tokens.push(word);
       continue;

@@ -30,6 +30,11 @@ describe("tokenize", () => {
     expect(tokenize("ОТЧЁТ")).toEqual(["отчёт"]);
   });
 
+  it("matches composed and decomposed spellings", () => {
+    expect(tokenize("cafe\u0301")).toEqual(tokenize("café"));
+    expect(tokenize("\u1100\u1161\u1100\u1161")).toEqual(tokenize("가가"));
+  });
+
   it("keeps combining marks inside a word", () => {
     expect(tokenize("बजट समीक्षा")).toEqual(["बजट", "समीक्षा"]);
   });
