@@ -343,12 +343,21 @@ describe("usage dashboard", () => {
           inputPerMillionUsd: 2,
           outputPerMillionUsd: 8,
           source: "https://example.test/pricing",
-          observedAt: at,
+          observedAt: vi.mocked(saveProviderUsagePrice).mock.calls[0][0]
+            .observedAt,
           origin: "override",
         },
       ],
     });
     await user.click(screen.getByRole("button", { name: "Refresh usage" }));
+    const observedDate = new Date("2026-10-01T00:00:00Z").toLocaleDateString(
+      undefined,
+      { timeZone: "UTC" },
+    );
+    expect(await screen.findByText(/^Observed /)).toHaveTextContent(
+      `Observed ${observedDate}`,
+    );
+    expect(screen.getByLabelText("Observation date")).toHaveValue("2026-10-01");
     await user.click(
       await screen.findByRole("button", { name: "Reset to automatic" }),
     );
