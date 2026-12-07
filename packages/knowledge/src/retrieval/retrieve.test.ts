@@ -133,6 +133,39 @@ describe("retrieve — ranking", () => {
   });
 });
 
+describe("retrieve — non-Latin queries", () => {
+  const sources = [
+    src(makeSource({ id: "en", title: "Budget review" }), [
+      makeChunk("en", 0, "The Q3 budget review covers travel and hosting costs.")
+    ]),
+    src(makeSource({ id: "ja", title: "会議メモ" }), [makeChunk("ja", 0, "東京会議の予算は来週の定例で確認します。")]),
+    src(makeSource({ id: "ru", title: "Квартальный отчёт" }), [
+      makeChunk("ru", 0, "Отчёт о расходах за третий квартал.")
+    ]),
+    src(makeSource({ id: "ko", title: "회의록" }), [makeChunk("ko", 0, "다음 주 예산회의에서 확정합니다.")])
+  ];
+
+  it.each([
+    ["budget", "en"],
+    ["東京会議", "ja"],
+    ["会議", "ja"],
+    ["ОТЧЁТ", "ru"],
+    ["예산", "ko"]
+  ])("cites the matching source for %s", async (query, sourceId) => {
+    const result = await retrieve(sources, { query });
+    expect(result.citations.map((citation) => citation.sourceId)).toEqual([sourceId]);
+  });
+
+  it("centers the snippet on a Japanese match", async () => {
+    const text = `${"前置き。".repeat(100)}東京会議の予算は来週確認します。`;
+    const result = await retrieve([src(makeSource({ id: "ja" }), [makeChunk("ja", 0, text)])], {
+      query: "東京会議",
+      snippetChars: 60
+    });
+    expect(result.citations[0].snippet).toContain("東京会議");
+  });
+});
+
 describe("retrieve — citations integrity", () => {
   it("each citation resolves to a real source + chunk", async () => {
     const sources = [

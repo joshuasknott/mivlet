@@ -10,12 +10,35 @@
 
 import type { SourceChunk } from "@mivlet/protocol";
 
-/** Tokenize for lexical matching: lowercase, split on non-alphanumeric, drop 1-char noise. */
+const NON_WORD_PATTERN = /[^\p{L}\p{M}\p{N}]+/u;
+const UNSPACED_RUN_PATTERN =
+  /([\p{Script_Extensions=Han}\p{Script_Extensions=Hiragana}\p{Script_Extensions=Katakana}\p{Script_Extensions=Hangul}]+)/u;
+
+/**
+ * Tokenize for lexical matching: lowercase, split on anything that is not a
+ * letter, mark or digit in any script, drop 1-char noise. Han, kana and Hangul
+ * are written without spaces between words, so their runs become overlapping
+ * character bigrams (a lone character stays a unigram).
+ */
 export function tokenize(value: string): string[] {
-  return value
-    .toLowerCase()
-    .split(/[^a-z0-9]+/)
-    .filter((token) => token.length > 1);
+  const tokens: string[] = [];
+  for (const word of value.toLowerCase().split(NON_WORD_PATTERN)) {
+    if (!UNSPACED_RUN_PATTERN.test(word)) {
+      if (word.length > 1) tokens.push(word);
+      continue;
+    }
+    word.split(UNSPACED_RUN_PATTERN).forEach((part, index) => {
+      if (index % 2 === 1) tokens.push(...characterBigrams(part));
+      else if (part.length > 1) tokens.push(part);
+    });
+  }
+  return tokens;
+}
+
+function characterBigrams(run: string): string[] {
+  const characters = Array.from(run);
+  if (characters.length === 1) return characters;
+  return characters.slice(1).map((character, index) => characters[index] + character);
 }
 
 /** Unique token set, used for IDF/coverage. */
