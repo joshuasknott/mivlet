@@ -424,14 +424,22 @@ function deduplicateOverlapping(scored: ScoredChunk[], limit: number): ScoredChu
   return kept;
 }
 
-function makeSnippet(text: string, queryTokens: string[], maxChars: number): string {
-  const clean = text.replace(/\s+/g, " ").trim();
-  if (clean.length <= maxChars) return clean;
-  const normalized = clean.toLowerCase();
-  const firstMatch = queryTokens
-    .map((token) => normalized.indexOf(token))
+function firstIndexOf(text: string, tokens: string[]): number | undefined {
+  return tokens
+    .map((token) => text.indexOf(token))
     .filter((index) => index >= 0)
     .sort((left, right) => left - right)[0];
+}
+
+function makeSnippet(text: string, queryTokens: string[], maxChars: number): string {
+  const clean = text.normalize("NFC").replace(/\s+/g, " ").trim();
+  if (clean.length <= maxChars) return clean;
+  const normalized = clean.toLowerCase();
+  // Single characters (a CJK unigram, the 4 in 第4四半期) also occur inside
+  // unrelated words, so they anchor the snippet only when nothing longer does.
+  const firstMatch =
+    firstIndexOf(normalized, queryTokens.filter((token) => Array.from(token).length > 1)) ??
+    firstIndexOf(normalized, queryTokens);
   const start = Math.max(0, (firstMatch ?? 0) - Math.floor(maxChars / 3));
   // Tiny snippets spend their budget on content rather than ellipses.
   if (maxChars <= 6) {
