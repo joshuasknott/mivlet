@@ -112,6 +112,7 @@ export function WorkspaceDialogs({
         <Suspense fallback={null}>
           <SearchOverlay
             workspaceId={workspaceId}
+            agents={runtime.agents}
             open={searchOpen}
             onClose={() => setSearchOpen(false)}
             enabled={!runtime.accountWorkspacePending}
