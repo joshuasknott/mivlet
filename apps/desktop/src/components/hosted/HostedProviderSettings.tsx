@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import type { HostedProviderConnection, HostedProviderEnroll, HostedProviderRevoke, HostedProviderScope, HostedTextProviderId } from "@mivlet/protocol";
+import { withPromiseTimeout } from "../../lib/promise-timeout";
 import { ProviderIcon } from "../ProviderIcon";
 import { enrollHostedProvider, listHostedProviders, revokeHostedProvider } from "../../runtime/domains/hosted-tasks";
 import { useHostedOperation } from "./useHostedOperation";
-import { boundedHostedRead, hostedProviderLabels, hostedScopeKey } from "./hosted-ui";
+import { hostedRequestTimeout, hostedProviderLabels, hostedScopeKey } from "./hosted-ui";
 import "./hosted-controls.css";
 
 export interface HostedProviderApi {
@@ -31,7 +32,7 @@ function ProviderSettings({ workspaceId, agentId, api = defaultApi }: HostedProv
   const [loaded, setLoaded] = useState(false);
   const { current, pending, error, run } = useHostedOperation(workspaceId, "The cloud connection is unavailable.");
   const load = async () => {
-    const result = await boundedHostedRead(api.list({ workspaceId, agentId }));
+    const result = await withPromiseTimeout(api.list({ workspaceId, agentId }), ...hostedRequestTimeout);
     if (current()) { setConnections(result); setLoaded(true); }
   };
   useEffect(() => {
@@ -53,7 +54,7 @@ function ProviderSettings({ workspaceId, agentId, api = defaultApi }: HostedProv
             if (current()) await load();
           })}>{pending === providerId ? "Opening secure entry…" : connection ? "Replace key" : "Connect hosted API key"}</button>
           {connection && <button type="button" className="button button-secondary" disabled={Boolean(pending)} onClick={() => void run(`revoke:${providerId}`, async () => {
-            await boundedHostedRead(api.revoke({ workspaceId, agentId, credentialId: connection.credentialId, revision: connection.revision }));
+            await withPromiseTimeout(api.revoke({ workspaceId, agentId, credentialId: connection.credentialId, revision: connection.revision }), ...hostedRequestTimeout);
             if (current()) await load();
           })}>Disconnect</button>}
         </div>
