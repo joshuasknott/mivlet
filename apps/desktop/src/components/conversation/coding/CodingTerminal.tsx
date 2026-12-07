@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { NativeCommandFrame, NativeCommandInput, NativeCommandInputReceipt, NativeCommandJob, NativeCommandTarget } from "@mivlet/protocol";
 import { TerminalWindow } from "@phosphor-icons/react/dist/csr/TerminalWindow";
+import { withPromiseTimeout } from "../../../lib/promise-timeout";
 import { readNativeCommandOutput, stopNativeCommandJob, writeNativeCommandInput } from "../../../runtime/domains/command-jobs";
 import "./coding-result.css";
 
@@ -16,12 +17,6 @@ const labels: Record<NativeCommandJob["status"], string> = {
   failed: "Failed", stopped: "Stopped", "timed-out": "Timed out", interrupted: "Interrupted",
 };
 const message = (error: unknown) => error instanceof Error ? error.message : "The terminal is unavailable.";
-function boundedTerminalWait<T>(request: Promise<T>, timeoutMessage: string): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  return Promise.race([request, new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error(timeoutMessage)), 10_000);
-  })]).finally(() => clearTimeout(timer));
-}
 
 export function appendTerminalFrames(previous: NativeCommandFrame[], incoming: NativeCommandFrame[]) {
   const known = new Set(previous.map((frame) => frame.sequence));
@@ -133,7 +128,7 @@ function TerminalSession({ target: suppliedTarget, job: initialJob, writeInput =
     if (stopping) return;
     setStopping(true);
     try {
-      const result = await boundedTerminalWait(stopNativeCommandJob(target), "Stop confirmation did not arrive. Reconnect output to check the existing session.");
+      const result = await withPromiseTimeout(stopNativeCommandJob(target), 10_000, "Stop confirmation did not arrive. Reconnect output to check the existing session.");
       if (!mounted.current) return;
       if (!result || result.job.id !== target.jobId || result.job.generation !== target.jobGeneration)
         throw new Error("The terminal could not confirm Stop. Reconnect to check its status.");
@@ -150,7 +145,7 @@ function TerminalSession({ target: suppliedTarget, job: initialJob, writeInput =
     inputSequenceFence.current = inputSequence;
     setSending(true); setInput(""); setError("");
     try {
-      const receipt = await boundedTerminalWait(writeInput({ ...target, inputSequence, text }), "Input delivery is uncertain.");
+      const receipt = await withPromiseTimeout(writeInput({ ...target, inputSequence, text }), 10_000, "Input delivery is uncertain.");
       if (!mounted.current) return;
       if (!receipt || receipt.jobId !== target.jobId || receipt.jobGeneration !== target.jobGeneration || receipt.inputSequence !== inputSequence || receipt.delivery !== "accepted") {
         uncertainAttempt.current = inputSequence; setUncertain(true);

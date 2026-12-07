@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { DeviceMobile } from "@phosphor-icons/react/dist/csr/DeviceMobile";
 import { CopySimple } from "@phosphor-icons/react/dist/csr/CopySimple";
 import type { PhoneRelayConnectRequest, PhoneRelayDisconnectRequest, PhoneRelayStatus } from "@mivlet/protocol";
+import { withPromiseTimeout } from "../../lib/promise-timeout";
 import { connectPhoneRelay, disconnectPhoneRelay, getPhoneRelayStatus } from "../../runtime/domains/phone-relay";
 import { getActiveRuntimeDataScope } from "../../runtime-scope";
 
@@ -12,14 +13,7 @@ export interface ManagedPhoneApi {
 }
 const nativeApi: ManagedPhoneApi = { status: getPhoneRelayStatus, connect: connectPhoneRelay, disconnect: disconnectPhoneRelay };
 
-async function bounded<T>(request: Promise<T>): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    return await Promise.race([request, new Promise<never>((_, reject) => {
-      timer = setTimeout(() => reject(new Error("Mivlet did not respond. Check phone status before trying again.")), 15_000);
-    })]);
-  } finally { clearTimeout(timer); }
-}
+const phoneTimeoutMessage = "Mivlet did not respond. Check phone status before trying again.";
 
 /** Native owns the relay address, selected device, and browser grants. */
 export function ManagedPhoneSettings({ workspaceId, api = nativeApi }: { workspaceId: string; api?: ManagedPhoneApi }) {
@@ -48,7 +42,7 @@ export function ManagedPhoneSettings({ workspaceId, api = nativeApi }: { workspa
     if (!current() || pending.current) return;
     const request = ++sequence.current;
     try {
-      const next = await bounded(api.status());
+      const next = await withPromiseTimeout(api.status(), 15_000, phoneTimeoutMessage);
       if (current() && request === sequence.current) accept(next);
     } catch (reason) {
       if (current() && request === sequence.current) setError(reason instanceof Error ? reason.message : "Phone status is unavailable.");
@@ -75,7 +69,7 @@ export function ManagedPhoneSettings({ workspaceId, api = nativeApi }: { workspa
     const request = ++sequence.current;
     setBusy(name); setNotice("");
     try {
-      const next = await bounded(action());
+      const next = await withPromiseTimeout(action(), 15_000, phoneTimeoutMessage);
       if (current() && request === sequence.current) accept(next);
     } catch (reason) {
       if (current() && request === sequence.current) {
