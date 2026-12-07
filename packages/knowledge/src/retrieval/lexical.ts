@@ -18,7 +18,8 @@ const UNSPACED_RUN_PATTERN =
  * Tokenize for lexical matching: lowercase, split on anything that is not a
  * letter, mark or digit in any script, drop 1-char noise. Han, kana and Hangul
  * are written without spaces between words, so their runs become overlapping
- * character bigrams (a lone character stays a unigram).
+ * character bigrams (a lone character stays a unigram); letters or digits
+ * attached to such a run, like the 4 in 第4四半期, are kept whatever their length.
  */
 export function tokenize(value: string): string[] {
   const tokens: string[] = [];
@@ -29,7 +30,7 @@ export function tokenize(value: string): string[] {
     }
     word.split(UNSPACED_RUN_PATTERN).forEach((part, index) => {
       if (index % 2 === 1) tokens.push(...characterBigrams(part));
-      else if (part.length > 1) tokens.push(part);
+      else if (part) tokens.push(part);
     });
   }
   return tokens;

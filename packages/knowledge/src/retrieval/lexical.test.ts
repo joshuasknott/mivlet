@@ -22,6 +22,10 @@ describe("tokenize", () => {
     expect(tokenize("Q3予算review")).toEqual(["q3", "予算", "review"]);
   });
 
+  it("keeps a single digit attached to CJK text", () => {
+    expect(tokenize("第4四半期")).toEqual(["第", "4", "四半", "半期"]);
+  });
+
   it("lowercases non-Latin cased scripts", () => {
     expect(tokenize("ОТЧЁТ")).toEqual(["отчёт"]);
   });
