@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SearchResponse, SearchResult } from "@mivlet/protocol";
 import { SearchOverlay } from "./SearchOverlay";
@@ -133,6 +133,53 @@ describe("SearchOverlay", () => {
     expect(
       screen.queryByRole("button", { name: "Load more" }),
     ).not.toBeInTheDocument();
+  });
+
+  it("does not open or paginate the previous query while new results are pending", async () => {
+    const onOpenResult = vi.fn();
+    const budget = makeResult("budget", "Budget planning");
+    const roadmap = makeResult("roadmap", "Roadmap planning");
+    let resolveRoadmap!: (value: SearchResponse) => void;
+    const pendingRoadmap = new Promise<SearchResponse>((resolve) => {
+      resolveRoadmap = resolve;
+    });
+    mocks.searchWorkspace
+      .mockResolvedValueOnce({
+        ...response([budget]),
+        query: "budget",
+        nextCursor: "1:0:2:0",
+      })
+      .mockReturnValueOnce(pendingRoadmap);
+    render(
+      <SearchOverlay
+        workspaceId="ws"
+        open
+        onClose={vi.fn()}
+        onOpenResult={onOpenResult}
+      />,
+    );
+    const input = screen.getByRole("combobox");
+    fireEvent.change(input, { target: { value: "budget" } });
+    await screen.findByRole("option", { name: /Budget planning/ });
+    expect(screen.getByRole("button", { name: "Load more" })).toBeEnabled();
+
+    fireEvent.change(input, { target: { value: "roadmap" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(onOpenResult).not.toHaveBeenCalled();
+    expect(mocks.searchWorkspace).toHaveBeenCalledTimes(1);
+    expect(input).not.toHaveAttribute("aria-activedescendant");
+    expect(screen.queryByRole("button", { name: "Load more" })).not.toBeInTheDocument();
+
+    await waitFor(() => expect(mocks.searchWorkspace).toHaveBeenCalledTimes(2));
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(onOpenResult).not.toHaveBeenCalled();
+    expect(screen.queryByRole("option")).not.toBeInTheDocument();
+
+    await act(async () => {
+      resolveRoadmap({ ...response([roadmap]), query: "roadmap" });
+    });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(onOpenResult).toHaveBeenCalledExactlyOnceWith(roadmap);
   });
 
   it("shows current agents immediately, filters a single character and opens with the keyboard", async () => {
