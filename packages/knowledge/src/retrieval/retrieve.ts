@@ -432,9 +432,9 @@ function firstIndexOf(text: string, tokens: string[]): number | undefined {
 }
 
 function makeSnippet(text: string, queryTokens: string[], maxChars: number): string {
-  const clean = text.replace(/\s+/g, " ").trim();
+  const clean = text.normalize("NFC").replace(/\s+/g, " ").trim();
   if (clean.length <= maxChars) return clean;
-  const normalized = clean.normalize("NFC").toLowerCase();
+  const normalized = clean.toLowerCase();
   // Single characters (a CJK unigram, the 4 in 第4四半期) also occur inside
   // unrelated words, so they anchor the snippet only when nothing longer does.
   const firstMatch =
