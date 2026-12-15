@@ -26,11 +26,4 @@ export function hostedScopeKey() {
 }
 
 /** A lost reply requires an authoritative reread, never an automatic mutation retry. */
-export async function boundedHostedRead<T>(request: Promise<T>): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    return await Promise.race([request, new Promise<never>((_, reject) => {
-      timer = setTimeout(() => reject(new Error("The cloud service did not respond. Refresh status before trying another action.")), 15_000);
-    })]);
-  } finally { clearTimeout(timer); }
-}
+export const hostedRequestTimeout = [15_000, "The cloud service did not respond. Refresh status before trying another action."] as const;
