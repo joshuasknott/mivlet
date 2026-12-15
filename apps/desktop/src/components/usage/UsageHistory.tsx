@@ -220,7 +220,7 @@ export function UsageHistory({
           <dl className="usage-summary">
             <div className="usage-summary__primary">
               <dt>{cost ? "Estimated API equivalent" : "Total tokens"}</dt>
-              <dd>
+              <dd data-unavailable={cost && !total.estimatedCount}>
                 {cost
                   ? total.estimatedCount
                     ? dollars(total.estimated)
@@ -240,7 +240,7 @@ export function UsageHistory({
             </div>
             <div>
               <dt>{cost ? "Provider reported" : "Output tokens"}</dt>
-              <dd>
+              <dd data-unavailable={cost && !total.reportedCount}>
                 {cost
                   ? total.reportedCount
                     ? dollars(total.reported)
@@ -253,7 +253,7 @@ export function UsageHistory({
             </div>
             <div>
               <dt>{cost ? "Unpriced" : "Cache hit rate"}</dt>
-              <dd>
+              <dd data-unavailable={!cost && !(cacheComplete && total.input > 0)}>
                 {cost
                   ? number(total.unpriced)
                   : cacheComplete && total.input > 0
@@ -286,7 +286,7 @@ export function UsageHistory({
               {!total.attempts
                 ? source === "imported"
                   ? "No imported measurements in this period. Import session files under Coverage and pricing."
-                  : "No saved measurements in this period."
+                  : <><strong>No usage in this period</strong><span>Try a different date range or provider.</span></>
                 : hasPriced
                   ? "Daily detail is unavailable for these measurements."
                   : "No priced measurements yet. Open a model to inspect or set its rates."}

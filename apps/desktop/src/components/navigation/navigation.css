@@ -8,7 +8,7 @@
   overflow: hidden;
   border-left: 1px solid var(--team-border);
   background: var(--surface, #fbfaf7);
-  font-size: 12px;
+  font-size: 13px;
 }
 .workspace-context[hidden] {
   display: none;

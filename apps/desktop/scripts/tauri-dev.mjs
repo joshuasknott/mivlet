@@ -1,13 +1,13 @@
 import "./prepare-cua-driver.mjs";
 import "./prepare-execution-runtime.mjs";
 import "../../../packages/agent-host/scripts/build.mjs";
-import { spawn } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
 
 import { applyLocalEnvironment } from "./local-env.mjs";
+import { startDevSession } from "./dev-session.mjs";
 
 const desktopRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const localEnvironmentPath = resolve(desktopRoot, ".env.local");
@@ -64,7 +64,7 @@ const config = JSON.parse(
   readFileSync(resolve(desktopRoot, "src-tauri/tauri.dev.conf.json"), "utf8"),
 );
 config.build = { ...config.build, beforeDevCommand: "" };
-const child = spawn(
+const session = startDevSession(
   process.execPath,
   [tauriEntrypoint, "dev", "--config", JSON.stringify(config)],
   {
@@ -73,38 +73,22 @@ const child = spawn(
     stdio: "inherit",
     windowsHide: true,
   },
+  async (code, signal, error) => {
+    if (error) {
+      console.error(
+        `Mivlet could not start the Tauri development process: ${error.message}`,
+      );
+    }
+    process.exitCode = code ?? (signal ? 0 : 1);
+    await server.close();
+    await accountsServer?.close();
+  },
 );
 
 for (const signal of ["SIGINT", "SIGTERM"]) {
   process.on(signal, async () => {
-    if (!child.killed) {
-      child.kill(signal);
-    }
+    session.stop(signal);
     await server.close();
     await accountsServer?.close();
   });
 }
-
-child.on("error", async (error) => {
-  console.error(
-    `Mivlet could not start the Tauri development process: ${error.message}`,
-  );
-  process.exitCode = 1;
-  await server.close();
-  await accountsServer?.close();
-});
-
-child.on("exit", async (code, signal) => {
-  if (signal) {
-    process.kill(process.pid, signal);
-    return;
-  }
-  process.exitCode = code ?? 1;
-  if (code !== 0) {
-    await server.close();
-    await accountsServer?.close();
-  } else
-    console.info(
-      "Mivlet UI server remains available for account restarts. Stop this development session with Ctrl+C.",
-    );
-});

@@ -30,7 +30,7 @@ const SESSION_TTL: Duration = Duration::from_secs(30 * 60);
 pub(crate) fn supported_model(provider: &str, model: &str) -> bool {
     matches!(
         (provider, model),
-        ("openai", "gpt-5.2" | "gpt-5" | "gpt-4.1")
+        ("openai", "gpt-6.3-astra" | "gpt-5.2" | "gpt-5" | "gpt-4.1")
             | ("anthropic", "claude-sonnet-4-6" | "claude-opus-4-8")
             | ("xai", "grok-4")
     )

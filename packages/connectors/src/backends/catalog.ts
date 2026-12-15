@@ -119,6 +119,7 @@ export const nativeProviderCatalog: NativeProviderCatalogEntry[] = [
     authLabel: "OpenAI API key",
     models: [
       { id: "gpt-5.2", label: "GPT-5.2" },
+      { id: "gpt-6.3-astra", label: "GPT-6.3 Astra" },
       { id: "gpt-5", label: "GPT-5" },
       { id: "gpt-4.1", label: "GPT-4.1" },
     ],

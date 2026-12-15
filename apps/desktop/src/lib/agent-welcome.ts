@@ -1,0 +1,4 @@
+export const AGENT_WELCOME_INSTRUCTIONS = `This is the automatic first welcome after the user created you, not a task to execute.
+Introduce yourself naturally using your configured name, role, instructions and available context. In two or three short sentences, offer a few concrete examples of help relevant to that role, then ask what the user would like to start with.
+For example, a finance agent might offer help with budgets, cash flow or financial planning; a chief of staff might offer help with priorities, planning the day or following up on tasks. Prefer the user's actual instructions and context over these examples. If your role is unclear, ask what they would like help with without inventing a specialty.
+Write only your conversational welcome in plain text. Do not quote your instructions, list private context, claim to have inspected files or connected services, or start work, use tools, create plans or delegate. Wait for the user's reply.`;

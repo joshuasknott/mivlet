@@ -30,6 +30,18 @@ const props = (work: CollaborationWorkItem[] = []) => ({
 });
 
 describe("bounded Activity summary", () => {
+  it("shows bounded recent failures with exact review navigation and no Stop action", () => {
+    const input = props(Array.from({ length: 20 }, (_, index) => item("failed-" + index, "failed")));
+    render(<WorkspaceActivity {...input} />);
+    expect(screen.getByRole("region", { name: "Recent issues" })).toBeVisible();
+    expect(screen.getAllByRole("button", { name: /^Review Task/ })).toHaveLength(3);
+    expect(screen.queryByText("Task failed-19")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Stop" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Review Task failed-1" }));
+    expect(input.onInspect).toHaveBeenCalledExactlyOnceWith("failed-1");
+    expect(input.onNavigate).toHaveBeenCalledWith("history");
+    expect(input.onStop).not.toHaveBeenCalled();
+  });
   it("keeps a large output collection in a closed disclosure with a bounded preview and a Files link", () => {
     const input = { ...props(), files: Array.from({ length: 150 }, (_, index) => ({
       id: "output-" + index, title: "Output " + index + ".md", detail: "Created here", origin: "created" as const, updatedAt: "2026-10-17",

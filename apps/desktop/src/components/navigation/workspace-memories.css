@@ -8,7 +8,7 @@
 .workspace-memories__group h3 {
   margin: 0 0 10px;
   color: var(--team-muted);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
 }
 .workspace-memories__record {
@@ -34,7 +34,7 @@
 }
 .workspace-memories__record small {
   color: var(--team-muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 .workspace-memories__record details {
   position: relative;
@@ -144,12 +144,12 @@
   gap: 12px;
   align-items: center;
   color: var(--ink-muted);
-  font-size: 12px;
+  font-size: 13px;
 }
 .workspace-memories__group h3 > span,
 .workspace-memories__count {
   color: var(--ink-muted);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 400;
 }
 .workspace-memories__record {
@@ -204,7 +204,7 @@
   border-radius: 5px;
   color: var(--ink-muted);
   background: var(--surface-hover);
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.5;
   white-space: nowrap;
 }
@@ -231,7 +231,7 @@
   padding: 5px 0;
   border: 0;
   background: transparent;
-  font-size: 12px !important;
+  font-size: 13px !important;
   min-height: 32px;
 }
 .workspace-memories__source-link {
@@ -240,7 +240,7 @@
 .workspace-memories__provenance {
   margin-top: 6px;
   color: var(--ink-muted);
-  font-size: 12px;
+  font-size: 13px;
 }
 .workspace-memories__provenance summary {
   min-height: 32px;
@@ -250,7 +250,7 @@
   list-style: revert;
 }
 .workspace-memories__provenance p {
-  font-size: 12px;
+  font-size: 13px;
 }
 .workspace-memories__record--suggested {
   padding: 16px;
@@ -302,7 +302,7 @@
 .workspace-memories__inherited > summary small {
   display: block;
   color: var(--ink-muted);
-  font-size: 11px;
+  font-size: 12px;
   margin-top: 5px;
 }
 .workspace-memories__inherited .workspace-memories__group {
@@ -312,7 +312,7 @@
   scroll-margin-top: 150px;
 }
 .workspace-memories__notice {
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .workspace-memories__metadata {

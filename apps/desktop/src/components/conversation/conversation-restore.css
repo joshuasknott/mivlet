@@ -1,5 +1,7 @@
-.conversation-restore { border: 1px solid var(--line); border-radius: 10px; margin-block: 12px; color: var(--ink); font-size: 12px; }
-.conversation-restore > summary { padding: 12px; min-height: 44px; cursor: pointer; color: var(--ink-muted); }
+.conversation-restore { border: 1px solid transparent; border-radius: 10px; margin-block: 8px; color: var(--ink); font-size: 12px; }
+.conversation-restore[open] { border-color: var(--line); background: var(--surface-raised); }
+.conversation-restore > summary { width: fit-content; max-width: 100%; padding: 12px 8px; min-height: 44px; border-radius: 8px; cursor: pointer; color: var(--ink-muted); }
+.conversation-restore > summary:hover { color: var(--ink); background: var(--surface-hover); }
 .conversation-restore__body { display: grid; gap: 12px; padding: 0 12px 12px; }
 .conversation-restore p, .conversation-restore h4 { margin: 0; line-height: 1.6; }
 .conversation-restore ul { display: grid; gap: 8px; list-style: none; margin: 0; padding: 0; }

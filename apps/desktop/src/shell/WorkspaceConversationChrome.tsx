@@ -277,6 +277,7 @@ export function WorkspaceConversationChrome({
         <button
           type="button"
           className="workspace-navigation-toggle"
+          aria-expanded={nav.mobileNavigation}
           onClick={() => nav.setMobileNavigation(!nav.mobileNavigation)}
         >
           {nav.mobileNavigation

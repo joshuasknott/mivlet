@@ -4,13 +4,13 @@
   min-width: 0;
 }
 .automation-panel-automations > summary {
-  display: flex;
-  align-items: center;
-  gap: 10px;
+  display: list-item;
+  min-height: 44px;
+  align-content: center;
+  font-size: var(--text-13);
   font-weight: 500;
   cursor: pointer;
 }
-.automation-panel-automations > summary,
 .automation-panel-automations__editor > strong {
   font-size: var(--text-20);
 }

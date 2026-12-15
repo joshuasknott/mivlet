@@ -13,6 +13,8 @@ const levels = (supportedEfforts: string[], defaultEffort: string): Reasoning =>
 // ai.google.dev/gemini-api/docs/generate-content/thinking
 const REASONING: Record<string, Record<string, Reasoning>> = {
   openai: {
+    // https://developers.openai.com/api/docs/models/gpt-6.3-astra
+    "gpt-6.3-astra": levels(["low", "medium", "high", "xhigh", "max"], "medium"),
     "gpt-5": levels(["minimal", "low", "medium", "high"], "medium"),
     "gpt-5.2": levels(["none", "low", "medium", "high", "xhigh"], "none")
   },

@@ -26,8 +26,10 @@ describe("composerModelsFor", () => {
         model("gpt-4.1"),
         model("o3"),
         model("gpt-5"),
+        model("gpt-6.3-astra"),
+        model("gpt-6.2-sol", "openai", false),
       ]).map((item) => item.modelId),
-    ).toEqual(["o3", "gpt-5"]);
+    ).toEqual(["o3", "gpt-5", "gpt-6.3-astra"]);
   });
 
   it("keeps only the newest Antigravity Gemini version and ignores unavailable models", () => {

@@ -12,9 +12,13 @@ fn require_main(window: &WebviewWindow) -> Result<(), String> {
 
 #[tauri::command]
 pub async fn background_worker_status(window: WebviewWindow) -> Result<Status, String> {
+    // React startup and Settings may ask together. A recovery temporarily
+    // holds the owner lock itself; it is not a connected background process.
+    static STATUS_READ: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+    let _read = STATUS_READ.lock().await;
     require_main(&window)?;
     #[cfg(windows)]
-    if super::owner_alive() {
+    if super::windows::status_ready(crate::account_session::root()?) {
         return super::windows::request(super::windows::Action::Status).await;
     }
     let store = crate::store::try_global().ok_or("Account storage is unavailable.")?;

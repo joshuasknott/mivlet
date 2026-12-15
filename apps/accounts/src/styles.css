@@ -196,7 +196,8 @@ a {
   gap: 12px;
   margin-top: 24px;
 }
-.account-entry-actions button {
+.account-entry-actions button,
+.account-continue {
   min-height: 44px;
   padding: 10px 20px;
   border: 1px solid #dedede;

@@ -86,7 +86,7 @@ describe("contextual workspace panel", () => {
     render(
       <WorkspaceRightNav {...base()} activity={() => <p>Current work</p>} />,
     );
-    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
+    expect(screen.getAllByRole("tab").map((tab) => tab.getAttribute("aria-label"))).toEqual([
       "Activity",
       "Files",
       "Memory",

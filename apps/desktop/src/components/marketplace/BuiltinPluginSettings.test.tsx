@@ -56,7 +56,7 @@ describe("built-in plugin settings", () => {
     expect(screen.queryByRole("heading", { name: "Built-in" })).not.toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Featured" })).toContainElement(screen.getByRole("button", { name: "Set up Computer Use" }));
     const card = screen.getByRole("button", { name: "Set up Computer Use" });
-    await waitFor(() => expect(card).toHaveTextContent("Disabled"));
+    await waitFor(() => expect(card).toHaveTextContent("Set up to enable"));
 
     await user.click(card);
     const dialog = screen.getByRole("dialog", { name: "Computer Use" });
@@ -78,7 +78,7 @@ describe("built-in plugin settings", () => {
     await user.click(screen.getByRole("button", { name: "Disable" }));
     expect(api.set).toHaveBeenCalledWith("workspace-local", "computer", false);
     await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("stopped immediately"));
-    expect(screen.getByRole("button", { name: "Set up Computer Use" })).toHaveTextContent("Disabled");
+    expect(screen.getByRole("button", { name: "Set up Computer Use" })).toHaveTextContent("Set up to enable");
   });
 
   it("fails closed in the browser preview and re-reads native enablement after an update failure", async () => {
@@ -104,11 +104,11 @@ describe("built-in plugin settings", () => {
     api.set.mockRejectedValue(new Error("Storage unavailable"));
     panel();
     const enable = await screen.findByRole("button", { name: "Set up Computer Use" });
-    await waitFor(() => expect(enable).toHaveTextContent("Disabled"));
+    await waitFor(() => expect(enable).toHaveTextContent("Set up to enable"));
     await user.click(enable);
     await user.click(screen.getByRole("button", { name: "Enable" }));
     await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Storage unavailable"));
     expect(api.load).toHaveBeenCalledTimes(2);
-    expect(screen.getByRole("button", { name: "Set up Computer Use" })).toHaveTextContent("Disabled");
+    expect(screen.getByRole("button", { name: "Set up Computer Use" })).toHaveTextContent("Set up to enable");
   });
 });

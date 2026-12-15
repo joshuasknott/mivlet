@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useClerk } from "@clerk/react";
+import { navigateAccountPage } from "./navigation";
 import {
   desktopEntry,
-  clearDesktopContinuation,
   desktopContinuation,
   desktopFormUrl,
   openDesktopEntry,
@@ -27,7 +27,6 @@ export function DesktopEntry() {
           import.meta.env.VITE_CLERK_OAUTH_CLIENT_ID?.trim() ?? "",
         );
         const destination = desktopFormUrl(entry, window.location.origin);
-        clearDesktopContinuation(window.sessionStorage);
         desktopContinuation(
           window.location.search,
           import.meta.env.VITE_CLERK_ISSUER?.trim() ?? "",
@@ -44,8 +43,7 @@ export function DesktopEntry() {
           destination,
           undefined,
           (options) => clerk.signOut(options),
-          (url) => window.location.replace(url),
-          entry.mode === "sign-in" ? entry.authorizationUrl : undefined,
+          (url) => navigateAccountPage(url, true),
         );
       } catch {
         setError(
@@ -68,7 +66,15 @@ export function DesktopEntry() {
         <div className="account-entry-actions">
           <button
             disabled={switching}
-            onClick={() => window.location.replace(choice.authorizationUrl)}
+            onClick={() => {
+              setSwitching(true);
+              void clerk.redirectWithAuth(choice.authorizationUrl).catch(() => {
+                setError(
+                  "Could not return to Mivlet. Start again from the app.",
+                );
+                setSwitching(false);
+              });
+            }}
           >
             Continue with this account
           </button>
@@ -80,7 +86,7 @@ export function DesktopEntry() {
                 desktopFormUrl(choice, window.location.origin),
                 clerk.session?.id,
                 (options) => clerk.signOut(options),
-                (url) => window.location.replace(url),
+                (url) => navigateAccountPage(url, true),
               ).catch(() => {
                 setError(
                   "Could not switch accounts. Reload this page to try again.",

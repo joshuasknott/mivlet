@@ -18,6 +18,8 @@ requests. Signed-out users authenticate with a Mivlet account. Authenticated
 users connect a supported AI provider before entering their local workspace.
 Returning users with a usable provider open chat directly; app connections are optional.
 
+Direct OpenAI connections can select [GPT-6.3 Astra](https://developers.openai.com/api/docs/models/gpt-6.3-astra) when available. This route uses Chat Completions and supports Low through Max fixed reasoning. ChatGPT sign-in uses the connected Codex runtime's model list and controls.
+
 ## Maturity
 
 **Experimental / pre-release.** This is a source release for developers, not a

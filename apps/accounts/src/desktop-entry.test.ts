@@ -27,18 +27,15 @@ function request(mode = "sign-up", change?: (url: URL) => void) {
 }
 
 describe("desktop account entry", () => {
-  it("reuses browser login without signing out on a desktop retry", async () => {
-    const signOut = vi.fn();
-    const navigate = vi.fn();
-    await openDesktopEntry(
-      "https://accounts.example.test/sign-in",
-      "session",
-      signOut,
-      navigate,
-      `${issuer}/oauth/authorize`,
+  it("allows Clerk to reuse consent without allowing silent authentication", () => {
+    const query = request("sign-in", (url) =>
+      url.searchParams.delete("prompt"),
     );
-    expect(signOut).not.toHaveBeenCalled();
-    expect(navigate).toHaveBeenCalledWith(`${issuer}/oauth/authorize`);
+    expect(
+      new URL(
+        desktopEntry(query, issuer, "desktop").authorizationUrl,
+      ).searchParams.has("prompt"),
+    ).toBe(false);
   });
   it("recovers a lost verification query and expires it without extending on reload", () => {
     const values = new Map<string, string>();

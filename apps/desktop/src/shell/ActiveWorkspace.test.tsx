@@ -1,9 +1,11 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ShellRuntime } from "../hooks/useShellRuntime";
 import { ExecutionApprovalRouter } from "../lib/execution-approvals";
-import { useRef } from "react";
+import { StrictMode, useRef } from "react";
+
+const welcome = vi.hoisted(() => ({ command: vi.fn(), open: vi.fn(), report: vi.fn() }));
 
 const snapshot = vi.hoisted(() => ({
   data: {
@@ -30,11 +32,11 @@ vi.mock("../lib/workspace-execution", async (importOriginal) => {
     };
     getSnapshot = () => snapshot;
     refresh = vi.fn(async () => undefined);
-    report = vi.fn();
+    report = welcome.report;
     admit = vi.fn();
     canSchedule = vi.fn(() => true);
     registerScheduled = vi.fn();
-    command = vi.fn();
+    command = welcome.command;
     stop = vi.fn();
     steer = vi.fn();
     clearError = vi.fn();
@@ -86,7 +88,7 @@ vi.mock("./useWorkspaceNavigation", () => ({
     navWork: [],
     navApprovals: [],
     actLayout: vi.fn(),
-    open: vi.fn(),
+    open: welcome.open,
     onConversationPointerDown: vi.fn(),
     selectNavWork: vi.fn(),
     openPanelWeb: vi.fn(),
@@ -137,11 +139,11 @@ vi.mock("../components/agents/AgentSidebar", () => ({
 
 import { ActiveWorkspace } from "./ActiveWorkspace";
 
-function Harness() {
+function Harness({ patch = {} }: { patch?: Partial<ShellRuntime> }) {
   const priorClose = useRef(Promise.resolve());
   const runtime = {
     agents: [],
-    modelOptions: [],
+    modelOptions: [{ id: "fixture::model", modelId: "model", providerId: "fixture", available: true }],
     backendProviders: [],
     permissionMode: "trusted-scope",
     runtimeSnapshotReady: true,
@@ -159,6 +161,9 @@ function Harness() {
     },
     memoryState: {},
     flushSnapshot: vi.fn(async () => undefined),
+    pendingAgentWelcomeId: null,
+    acknowledgeAgentWelcome: vi.fn(),
+    ...patch,
   } as unknown as ShellRuntime;
   return (
     <ActiveWorkspace
@@ -173,6 +178,55 @@ function Harness() {
 }
 
 describe("ActiveWorkspace composition", () => {
+  beforeEach(() => {
+    welcome.command.mockReset();
+    welcome.open.mockReset();
+    welcome.report.mockReset();
+  });
+
+  it("opens and acknowledges the creation welcome exactly once under StrictMode", async () => {
+    const acknowledgeAgentWelcome = vi.fn();
+    welcome.command.mockResolvedValue({
+      ...snapshot.data,
+      conversations: [{ id: "main-mira", chat: { role: "main", ownerKind: "agent", ownerId: "mira" } }],
+    });
+    render(<StrictMode><Harness patch={{ pendingAgentWelcomeId: "mira", agents: [{ id: "mira", modelId: "fixture::model" } as never], acknowledgeAgentWelcome }} /></StrictMode>);
+    await waitFor(() => expect(welcome.open).toHaveBeenCalledWith("main-mira"));
+    expect(welcome.command).toHaveBeenCalledExactlyOnceWith({ action: "welcome-agent", agentId: "mira" });
+    expect(acknowledgeAgentWelcome).toHaveBeenCalledExactlyOnceWith("mira");
+  });
+
+  it("opens the first Chat for an already-created agent in an otherwise empty workspace", async () => {
+    welcome.command.mockResolvedValue({
+      ...snapshot.data,
+      conversations: [{ id: "first-main", chat: { role: "main", ownerKind: "agent", ownerId: "chief-of-staff" } }],
+    });
+    render(<Harness patch={{ agents: [{ id: "chief-of-staff", modelId: "fixture::model" } as never] }} />);
+    await waitFor(() => expect(welcome.open).toHaveBeenCalledWith("first-main"));
+    expect(welcome.command).toHaveBeenCalledExactlyOnceWith({ action: "welcome-agent", agentId: "chief-of-staff" });
+  });
+
+  it("resolves Automatic and waits for the saved profile before requesting the welcome", async () => {
+    const updateAgent = vi.fn();
+    welcome.command.mockResolvedValue({
+      ...snapshot.data,
+      conversations: [{ id: "main-mira", chat: { role: "main", ownerKind: "agent", ownerId: "mira" } }],
+    });
+    const { rerender } = render(<Harness patch={{ pendingAgentWelcomeId: "mira", agents: [{ id: "mira", modelId: "" } as never], updateAgent }} />);
+    expect(updateAgent).toHaveBeenCalledExactlyOnceWith("mira", { modelId: "fixture::model" });
+    expect(welcome.command).not.toHaveBeenCalled();
+    rerender(<Harness patch={{ pendingAgentWelcomeId: "mira", agents: [{ id: "mira", modelId: "fixture::model" } as never], updateAgent }} />);
+    await waitFor(() => expect(welcome.open).toHaveBeenCalledWith("main-mira"));
+  });
+
+  it("keeps an unavailable explicit model from silently using another provider", () => {
+    const updateAgent = vi.fn();
+    render(<Harness patch={{ pendingAgentWelcomeId: "mira", agents: [{ id: "mira", modelId: "disconnected::saved-model" } as never], updateAgent }} />);
+    expect(updateAgent).not.toHaveBeenCalled();
+    expect(welcome.command).not.toHaveBeenCalled();
+    expect(welcome.report).toHaveBeenCalledWith(expect.objectContaining({ message: "Choose an available connected model for this agent's welcome." }));
+  });
+
   it("keeps sidebar, conversation chrome, execution workers, context, and dialogs composed", () => {
     render(<Harness />);
     expect(screen.getByTestId("agent-sidebar")).toBeInTheDocument();

@@ -24,14 +24,18 @@ export function commonRouteChunk(id: string): string | undefined {
     || /\/src\/hooks\/native-agent\/(?:run|events|useNativeAgent|context|retry|persistence|providers|cancellation|recovery|runtime|text-presentation)\.ts$/.test(path)
     || /\/src\/hooks\/(?:useHostedBrowserController|useHostedComputer)\.ts$/.test(path)
     || /\/src\/lib\/(?:desktop-tool-runtime|connector-execution|computer-task-executor|collaboration-context|conversation-compaction|shared-execution-attachments|computer-instructions|computer-tools|provider-route-selection|attempt-persistence|provider-continuation|generated-ui-instructions|coordination-resources|workspace-agent-directory|workspace-management-output|context-selection|hosted-computer-scope|execution-attachments|conversation-presentation|connector-chat|mcp-app-descriptor)\.ts$/.test(path)
-    || /\/src\/runtime\/domains\/(?:provider-continuation|hosted-computer|tools)\.ts$/.test(path)
+    || /\/src\/runtime\/domains\/(?:provider-continuation|hosted-computer|tools|command-jobs|repository-checkpoints)\.ts$/.test(path)
     || /\/src\/components\/marketplace\/marketplace-catalog\.ts$/.test(path)
     || /\/packages\/connectors\/src\/providers\/routing\.ts$/.test(path)) return "ExecutionWorker";
   if (/\/src\/components\/hosted\//.test(path)
     || /\/src\/runtime\/domains\/hosted-tasks\.ts$/.test(path)) return "workspace-tools";
   // Share the deferred settings, marketplace and usage request with the other
   // optional tools. The eager modal and shared connector catalogues stay out.
+  // Composer already loads workspace-tools. Keep its shared model picker here
+  // with the agent editor; otherwise Rollup emits a second small shared request.
   if (/\/src\/components\/settings\/(?!SettingsModal\.tsx$)[^/]+\.tsx$/.test(path)
+    || /\/src\/components\/ModelPicker\.tsx$/.test(path)
+    || /\/src\/lib\/connect-remote-connector\.ts$/.test(path)
     || /\/src\/components\/pages\/MarketplacePage\.tsx$/.test(path)
     || /\/src\/components\/usage\/(?:UsageDashboard|UsageHistory|UsageChart|UsageModelDetail|UsagePriceEditor|UsageSources|SubscriptionUsage)\.tsx$/.test(path)
     || /\/src\/components\/usage\/(?:usage-data\.ts|usage-history\.css|provider-usage\.css)$/.test(path)
@@ -49,11 +53,11 @@ export function commonRouteChunk(id: string): string | undefined {
     || /\/src\/components\/navigation\/(?:native-command-jobs|repository-files|repository-copies|repository-checkpoints|pull-request-review)\.css$/.test(path)
     || /\/src\/hooks\/useWorkspaceLocalFiles\.ts$/.test(path)) return "workspace-tools";
   if (/\/src\/runtime\/domains\/(?:coding|repository-copies)\.ts$/.test(path)) return "workspace-tools";
-  // These editors share a deferred setup boundary. Appearance and model pickers
-  // are deliberately excluded: onboarding and conversation import them too.
+  // These editors share a deferred setup boundary. Appearance controls keep
+  // their smaller onboarding boundary.
   if (/\/src\/components\/agents\/(?:AgentEditor|AgentLearningDialog)\.tsx$/.test(path)
     || /\/src\/components\/projects\/(?:ProjectDetailsDialog|ProjectContextPanel|ProjectFiles|ConversationDialogs|NewProjectDialog|TeamReadiness)\.tsx$/.test(path)
-    || /\/src\/components\/projects\/projects\.css$/.test(path)) return "workspace-tools";
+    || /\/src\/components\/projects\/(?:projects|new-project-dialog)\.css$/.test(path)) return "workspace-tools";
   // Load the optional workspace inspection surfaces together without mounting
   // inactive views. Do not include hosted-computer helpers: execution also owns
   // them. History, artifact preview and CopyButton have conversation accounting.
@@ -61,7 +65,7 @@ export function commonRouteChunk(id: string): string | undefined {
     || /\/src\/components\/agents\/(?:LiveWorkRail|NativeComputerPanel)\.tsx$/.test(path)
     || /\/src\/components\/navigation\/WorkspaceMemories\.tsx$/.test(path)
     || /\/src\/components\/navigation\/workspace-memories\.css$/.test(path)
-    || /\/src\/components\/conversation\/SideChats\.tsx$/.test(path)
+    || /\/src\/components\/conversation\/(?:SideChats|SideChatContextNotice)\.tsx$/.test(path)
     || /\/src\/components\/conversation\/side-chats-compact\.css$/.test(path)
     || /\/src\/components\/search\/(?:SearchOverlay|SearchResults)\.tsx$/.test(path)
     || /\/src\/components\/search\/search\.css$/.test(path)

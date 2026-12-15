@@ -7,6 +7,7 @@ import {
   saveWorkspaceDraft,
   selectWorkspaceAgent,
   updateWorkspaceProject,
+  welcomeWorkspaceAgent,
 } from "./workspace-actions";
 
 const localProjects = vi.hoisted(() => ({
@@ -65,6 +66,30 @@ describe("workspace room actions", () => {
     vi.spyOn(crypto, "randomUUID").mockReturnValue(
       "11111111-1111-4111-8111-111111111111",
     );
+  });
+
+  it("opens the new agent's permanent Chat through the native one-time welcome", async () => {
+    const service = serviceStub([
+      { id: "main-mira", chat: { role: "main", ownerKind: "agent", ownerId: "mira" } },
+      { id: "another-main", chat: { role: "main", ownerKind: "agent", ownerId: "other" } },
+    ]);
+    const runtime = runtimeStub();
+    const open = vi.fn();
+    await expect(welcomeWorkspaceAgent({ runtime, service, open }, "mira")).resolves.toBe("main-mira");
+    expect(runtime.flushSnapshot).toHaveBeenCalledOnce();
+    expect(service.command).toHaveBeenCalledWith({ action: "welcome-agent", agentId: "mira" });
+    expect(open).toHaveBeenCalledWith("main-mira");
+    expect(vi.mocked(runtime.flushSnapshot).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(service.command).mock.invocationCallOrder[0]!);
+  });
+
+  it("keeps the welcome behind successful profile persistence", async () => {
+    const runtime = runtimeStub();
+    vi.mocked(runtime.flushSnapshot).mockRejectedValue(new Error("Workspace changed"));
+    const service = serviceStub();
+    const open = vi.fn();
+    await expect(welcomeWorkspaceAgent({ runtime, service, open }, "mira")).rejects.toThrow("Workspace changed");
+    expect(service.command).not.toHaveBeenCalled();
+    expect(open).not.toHaveBeenCalled();
   });
 
   it("creates a direct conversation, seeds the draft, and opens a new tab", async () => {

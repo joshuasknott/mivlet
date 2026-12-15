@@ -14,11 +14,11 @@ export class WorkspaceErrorBoundary extends Component<
   render() {
     if (this.state.failed) {
       return (
-        <main className="team-loading" role="alert">
-          <div>
+        <main className="workspace-failure" role="alert">
+          <div className="workspace-failure__content">
             <h1>Your workspace could not be displayed</h1>
             <p>Reload Mivlet to try again. Unsaved text may be lost.</p>
-            <button type="button" onClick={() => window.location.reload()}>
+            <button type="button" className="button button-primary" onClick={() => window.location.reload()}>
               Reload Mivlet
             </button>
           </div>

@@ -300,6 +300,40 @@ function approval(tool: string, id = "call-1"): ApprovalRequest {
 }
 
 describe("ExecutionWorker coordination reachability", () => {
+  it("generates a brief role-aware welcome as an assistant-only turn with no tools", async () => {
+    const setup = makeHarness();
+    setup.session.work.origin = "agent-welcome";
+    setup.session.work.prompt = "Send your first welcome message.";
+    setup.session.work.agentName = "Finance";
+    setup.session.profile.name = "Finance";
+    setup.session.profile.instructions = "Help with household budgets and cash flow. Keep explanations simple.";
+    setup.session.work.capturedContext = { mode: "snapshot", source: { workspaceId: "workspace-local", kind: "conversation", id: "conversation-direct" }, sourceRevision: "1", version: 1, capturedAt: "2026-11-01T12:00:00Z", text: JSON.stringify({ preferences: "User prefers monthly budgets." }) };
+    const activeRuntime = runtime();
+    const preparations = harness.prepareExecutionAttachments.mock.calls.length;
+    const connections = harness.controller.beginConnectorTurn.mock.calls.length;
+    await act(async () => {
+      render(<ExecutionWorker session={setup.session as never} service={setup.service as never} runtime={activeRuntime} projects={[]} />);
+    });
+    await waitFor(() => expect(setup.service.released).toHaveBeenCalled());
+    expect(harness.run).toHaveBeenCalledOnce();
+    const [request, , , , control] = harness.run.mock.calls[0]!;
+    expect(request).toMatchObject({
+      prompt: "Send your first welcome message.",
+      tools: [],
+      maxTokens: 4096,
+      instructions: expect.stringContaining("household budgets and cash flow"),
+    });
+    const instructions = (request as { instructions: string }).instructions;
+    expect(instructions).toContain("Finance");
+    expect(instructions).toContain("User prefers monthly budgets.");
+    expect(instructions).toContain("ask what the user would like to start with");
+    expect(control).toMatchObject({ canonicalUserMessage: "suppress", maxTurns: 1 });
+    expect(harness.prepareExecutionAttachments).toHaveBeenCalledTimes(preparations);
+    expect(harness.controller.beginConnectorTurn).toHaveBeenCalledTimes(connections);
+    const execute = harness.options!.wrapExecutor(async () => "unexpected");
+    await expect(execute(approval("workspace-inspect"), "{}")).rejects.toThrow("welcome message cannot use tools");
+  });
+
   it("waits for approval before creating an agent and returns only public saved data", async () => {
     const setup = await renderWorker();
     const saved = { agents: setup.runtime.agents, agentRevision: 1, activeAgentId: "lead",

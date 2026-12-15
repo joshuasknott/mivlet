@@ -3,9 +3,10 @@ import { StrictMode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import type { ConversationLayout } from "@mivlet/protocol";
 import { useWorkspaceNavigation } from "./useWorkspaceNavigation";
+import { useMediaQuery } from "../hooks/useMediaQuery";
 import { WorkspaceRightNav } from "../components/navigation/WorkspaceRightNav";
 import type { RightPanelTab } from "../components/navigation/right-panel-state";
-vi.mock("../hooks/useMediaQuery", () => ({ useMediaQuery: () => false }));
+vi.mock("../hooks/useMediaQuery", () => ({ useMediaQuery: vi.fn(() => false) }));
 
 function conversationLayout(ids: string[], activeId = ids.at(-1)!): ConversationLayout {
   const views = ids.map((id) => ({
@@ -49,6 +50,25 @@ function navigationOptions(ids: string[], layout = conversationLayout(ids)) {
 }
 
 describe("conversation-only navigation", () => {
+  it("keeps compact navigation reachable between 700 and 850 pixels", () => {
+    let width = 760;
+    vi.mocked(useMediaQuery).mockImplementation((query) => width <= Number(query.match(/max-width: (\d+)px/)?.[1] ?? 0));
+    try {
+      const { options } = navigationOptions(["chat-a"]);
+      const { result, rerender } = renderHook(() => useWorkspaceNavigation(options));
+      expect(result.current.phone).toBe(true);
+      expect(result.current.mobileNavigation).toBe(false);
+      act(() => result.current.setMobileNavigation(true));
+      act(() => result.current.open("chat-a"));
+      expect(result.current.mobileNavigation).toBe(false);
+      width = 1200;
+      rerender();
+      expect(result.current.phone).toBe(false);
+    } finally {
+      vi.mocked(useMediaQuery).mockReturnValue(false);
+    }
+  });
+
   it("reopens the same saved row after returning to Files", () => {
     const state = { loading: false, sessions: [], data: { conversations: [], teams: [], work: [] } };
     const options = { runtime: { agents: [], openApprovals: [] }, state,

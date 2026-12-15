@@ -91,6 +91,11 @@ describe("conversation shell runtime", () => {
     act(() => result.current.selectPermissionLabel("Work Freely"));
     let created = "";
     act(() => { created = result.current.createAgent({ ...first, name: "New", permissionLabel: "Read Only" }).id; });
+    expect(result.current.pendingAgentWelcomeId).toBe(created);
+    act(() => result.current.acknowledgeAgentWelcome(first.id));
+    expect(result.current.pendingAgentWelcomeId).toBe(created);
+    act(() => result.current.acknowledgeAgentWelcome(created));
+    expect(result.current.pendingAgentWelcomeId).toBeNull();
     expect(result.current.permissionLabel).toBe("Work Freely");
     act(() => result.current.updateAgent(created, { permissionLabel: "Ask Me" }));
     expect(result.current.permissionLabel).toBe("Work Freely");
@@ -156,6 +161,7 @@ describe("conversation shell runtime", () => {
       });
     });
     expect(result.current.firstAgentSetupRequired).toBe(false);
+    expect(result.current.pendingAgentWelcomeId).toBe(originalId);
     expect(result.current.agents).toHaveLength(1);
     expect(result.current.agents[0]).toMatchObject({
       id: originalId,
@@ -179,6 +185,7 @@ describe("conversation shell runtime", () => {
     expect(result.current.connectedAgentBackends.map((provider) => provider.id)).toContain("xai");
     expect(result.current.agents).toHaveLength(1);
     expect(result.current.agents[0]).toMatchObject({ name: "Mira", avatarSeed: "ink-v1:2:saved", iconColor: "#227C70" });
+    expect(result.current.pendingAgentWelcomeId).toBeNull();
   });
 
   it("keeps first-agent setup pending until a usable provider exists", async () => {
@@ -195,6 +202,7 @@ describe("conversation shell runtime", () => {
       }),
     ).rejects.toThrow("Connect a usable provider");
     expect(result.current.firstAgentSetupRequired).toBe(true);
+    expect(result.current.pendingAgentWelcomeId).toBeNull();
   });
 
   it("skips first-agent setup for a legacy saved profile", async () => {

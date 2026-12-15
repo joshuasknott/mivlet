@@ -366,6 +366,8 @@ export function WorkspaceRightNav({
               key={section.id}
               type="button"
               role="tab"
+              aria-label={section.label}
+              title={section.label}
               id={prefix + "-" + section.id}
               aria-selected={open && activeSection === section.id}
               aria-expanded={open && activeSection === section.id}
@@ -397,9 +399,8 @@ export function WorkspaceRightNav({
               }}
             >
               <span className="right-panel__rail-icon">
-                <section.icon size={22} aria-hidden="true" />
+                <section.icon size={20} aria-hidden="true" />
               </span>
-              <span>{section.label}</span>
             </button>
           ))}
         </div>

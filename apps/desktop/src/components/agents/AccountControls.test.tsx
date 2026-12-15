@@ -25,6 +25,42 @@ function AccountSettingsHarness() {
 }
 
 describe("account controls", () => {
+  it("shows only the four requested account actions and supports the Help submenu by keyboard", async () => {
+    const user = userEvent.setup();
+    const onSearch = vi.fn(), onSingleView = vi.fn(), onSignOut = vi.fn();
+    render(<AccountMenu name="Joshua" onUsage={vi.fn()} onSettings={vi.fn()} onSignOut={onSignOut} onSearch={onSearch} onSingleView={onSingleView} />);
+    const trigger = screen.getByRole("button", { name: "Account for Joshua" });
+    await user.click(trigger);
+    expect(screen.getAllByRole("menuitem").map(item => item.textContent)).toEqual(["Usage", "Settings", "Help", "Log out"]);
+    await user.keyboard("{ArrowDown}{ArrowDown}{ArrowRight}");
+    expect(screen.getByRole("menu", { name: "Help" })).toBeVisible();
+    expect(screen.getByRole("menuitem", { name: "Back to account" })).toHaveFocus();
+    await user.keyboard("{ArrowLeft}");
+    expect(screen.getByRole("menuitem", { name: "Help" })).toHaveFocus();
+    await user.keyboard("{Enter}{ArrowDown}{Enter}");
+    expect(onSearch).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(trigger).toHaveFocus();
+    await user.keyboard("{ArrowUp}");
+    expect(screen.getByRole("menuitem", { name: "Log out" })).toHaveFocus();
+    expect(onSignOut).not.toHaveBeenCalled();
+    await user.keyboard("{Escape}");
+    expect(trigger).toHaveFocus();
+  });
+
+  it("routes Usage and Log out through the existing account actions", async () => {
+    const user = userEvent.setup();
+    const onUsage = vi.fn(), onSignOut = vi.fn();
+    render(<AccountMenu name="Joshua" onUsage={onUsage} onSettings={vi.fn()} onSignOut={onSignOut} />);
+    await user.click(screen.getByRole("button", { name: "Account for Joshua" }));
+    await user.click(screen.getByRole("menuitem", { name: "Usage" }));
+    expect(onUsage).toHaveBeenCalledOnce();
+    await user.click(screen.getByRole("button", { name: "Account for Joshua" }));
+    await user.click(screen.getByRole("menuitem", { name: "Log out" }));
+    expect(onSignOut).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("menu")).toBeNull();
+  });
+
   it("opens the menu before settings, keeps keyboard focus in settings, and restores the profile trigger", async () => {
     const user = userEvent.setup();
     render(<AccountSettingsHarness />);

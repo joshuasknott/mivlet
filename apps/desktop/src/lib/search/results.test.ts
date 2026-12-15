@@ -80,4 +80,11 @@ describe("scoped search result presentation", () => {
   it("dedupes paged results by type, kind and id", () => {
     expect(searchResultKey(result())).toBe("conversation:conversation:thread-1");
   });
+
+  it("avoids repeating a result title while retaining its owning context", () => {
+    expect(describeSearchContext(result({ context: { conversationTitle: "Aurora planning", projectId: "project-1", messageId: "message-1" } })))
+      .toBe("Chat · Project chat · message match");
+    expect(describeSearchContext(result({ objectKind: "project", context: { projectName: "Aurora planning" } })))
+      .toBe("Project");
+  });
 });

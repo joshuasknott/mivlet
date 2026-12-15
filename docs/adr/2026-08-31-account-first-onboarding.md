@@ -49,6 +49,16 @@ neither a connection nor permission for later actions.
 
 ## Local-first boundary
 
+The browser account entry keeps its forms and completion route in one Clerk
+instance, preserving the authenticated session through the OAuth handoff. It
+does not force repeat consent for an existing grant; Clerk still owns new-grant
+consent. Native state, PKCE and single-use callback validation remain authoritative.
+
+Account changes still tear down the old process before opening its workspace.
+In development, the persistent `tauri:dev` launcher owns this relaunch: an
+explicit debug-only exit code requests a new native process after teardown.
+Normal closes and failures stop the session. Packaged apps use Tauri's restart.
+
 Validated account identity selects a separate native store and credential profile.
 Conversations and workspace records remain device-local, while credentials stay
 behind native secure storage. Signing in supplies neither provider access nor

@@ -72,6 +72,7 @@ test("native provider retry is forwarded and the same model request can continue
 
 test("OpenAI and compatible providers retain their established token-limit fields", async () => {
   const cases = [
+    { providerId: "openai", model: "gpt-6.3-astra", field: "max_completion_tokens" },
     { providerId: "openai", model: "gpt-5-mini", field: "max_completion_tokens" },
     { providerId: "openai", model: "gpt-4.1-mini", field: "max_tokens" },
     { providerId: "xai", model: "grok-4", field: "max_tokens" },

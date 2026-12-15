@@ -161,3 +161,23 @@ export async function selectWorkspaceAgent(
     text,
   );
 }
+
+/** Creation uses the permanent main Chat so selecting the agent returns here. */
+export async function welcomeWorkspaceAgent(
+  deps: {
+    runtime: ShellRuntime;
+    service: WorkspaceExecution;
+    open: (id: string, newTab?: boolean) => void;
+  },
+  agentId: string,
+) {
+  await deps.runtime.flushSnapshot();
+  const data = await deps.service.command({ action: "welcome-agent", agentId });
+  const room = data.conversations.find((entry) =>
+    entry.chat?.role === "main" && entry.chat.ownerKind === "agent"
+    && entry.chat.ownerId === agentId,
+  );
+  if (!room) throw new Error("The agent's Chat could not be opened.");
+  deps.open(room.id);
+  return room.id;
+}

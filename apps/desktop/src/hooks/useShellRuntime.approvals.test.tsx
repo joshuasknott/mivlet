@@ -320,6 +320,7 @@ describe("approval queue workspace hydration", () => {
 
     await expect(completion).rejects.toThrow("workspace changed");
     expect(result.current.firstAgentSetupRequired).toBe(true);
+    expect(result.current.pendingAgentWelcomeId).toBeNull();
     expect(result.current.agents).toHaveLength(1);
     expect(result.current.agents[0]).toMatchObject({ id: "chief-of-staff", name: "Chief of Staff" });
   });
@@ -338,6 +339,7 @@ describe("approval queue workspace hydration", () => {
       iconColor: "#B8CCFF",
     })).rejects.toThrow("native save unavailable");
     expect(result.current.firstAgentSetupRequired).toBe(true);
+    expect(result.current.pendingAgentWelcomeId).toBeNull();
     expect(result.current.agents[0]).toMatchObject({ id: "chief-of-staff", name: "Chief of Staff" });
   });
 

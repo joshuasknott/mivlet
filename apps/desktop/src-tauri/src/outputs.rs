@@ -1314,6 +1314,7 @@ mod tests {
                     run_ids: vec![],
                     current_run_id: None,
                     model_option_id: "fixture-model".into(),
+                    resolved_model_option_id: None,
                     outputs: vec![],
                     created_at: "2026-10-08T00:00:00Z".into(),
                     updated_at: "2026-10-08T00:00:00Z".into(),

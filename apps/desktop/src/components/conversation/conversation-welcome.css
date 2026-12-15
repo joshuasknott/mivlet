@@ -1,0 +1,44 @@
+.team-conversation-welcome > .agent-avatar {
+  width: 56px;
+  height: 56px;
+  margin-bottom: 20px;
+}
+.conversation-starters {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 18px;
+}
+.conversation-starters button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 10px 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-2);
+  background: var(--surface);
+  color: var(--ink-muted);
+  font-size: var(--text-13);
+  transition: background var(--motion-fast), border-color var(--motion-fast);
+}
+.conversation-starters button:hover {
+  color: var(--ink);
+  background: var(--surface-hover);
+  border-color: var(--line-strong);
+}
+.conversation-starters button:focus-visible {
+  outline: 2px solid var(--ink-muted);
+  outline-offset: 3px;
+}
+@container conversation-pane (max-width: 480px) {
+  .conversation-starters { gap: 8px; margin-top: 12px; }
+  .conversation-starters button { flex: 1 1 130px; padding-inline: 10px; }
+  .team-conversation-welcome > .agent-avatar { width: 44px; height: 44px; margin-bottom: 12px; }
+}
+@media (max-height: 620px) {
+  .team-conversation-welcome > .agent-avatar { display: none; }
+  .conversation-starters { margin-top: 10px; }
+}

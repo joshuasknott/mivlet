@@ -7,10 +7,14 @@ use crate::store::vault::{MasterKey, Vault};
 use serde_json::json;
 use sha2::{Digest, Sha256};
 
+#[path = "agent_welcome_tests.rs"]
+mod agent_welcome_tests;
 #[path = "branch_tests.rs"]
 mod branch_tests;
 #[path = "exchange_regressions.rs"]
 mod exchange_regressions;
+#[path = "model_selection_tests.rs"]
+mod model_selection_tests;
 #[path = "output_revision_tests.rs"]
 mod output_revision_tests;
 #[path = "pr_watch_tests.rs"]

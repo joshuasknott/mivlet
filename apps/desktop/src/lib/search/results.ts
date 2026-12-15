@@ -38,12 +38,12 @@ export function describeSearchContext(result: SearchResult): string {
   const context = result.context;
   switch (result.objectKind) {
     case "agent":
-      return context.agentName ? `Agent · ${context.agentName}` : "Agent";
+      return context.agentName && context.agentName !== result.title ? `Agent · ${context.agentName}` : "Agent";
     case "project":
-      return context.projectName ? `Project · ${context.projectName}` : "Project";
+      return context.projectName && context.projectName !== result.title ? `Project · ${context.projectName}` : "Project";
     case "conversation": {
       const parts = ["Chat"];
-      if (context.conversationTitle) parts.push(context.conversationTitle);
+      if (context.conversationTitle && context.conversationTitle !== result.title) parts.push(context.conversationTitle);
       if (context.projectId) parts.push("Project chat");
       if (context.messageId) parts.push("message match");
       return parts.join(" · ");

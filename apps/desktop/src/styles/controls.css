@@ -4,7 +4,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 32px;
+  min-height: 38px;
   gap: var(--space-2);
   padding: 0 var(--space-4);
   border: 1px solid transparent;
@@ -78,7 +78,8 @@ input:focus,
 textarea:focus,
 input:focus-visible,
 textarea:focus-visible {
-  outline: none;
+  outline: 2px solid var(--ink-muted);
+  outline-offset: 3px;
   box-shadow: none;
 }
 
@@ -87,8 +88,7 @@ textarea:focus-visible {
 }
 
 .settings-field input:focus {
-  border-color: transparent;
-  box-shadow: none;
+  border-color: var(--line-strong);
 }
 
 @media (prefers-reduced-motion: reduce) {

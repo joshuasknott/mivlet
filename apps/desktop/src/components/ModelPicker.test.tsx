@@ -62,6 +62,14 @@ describe("Model picker", () => {
     }
     expect(choose).toHaveBeenLastCalledWith("max");
   });
+  it("shows Persistent only when the connected runtime advertises it", () => {
+    render(<Harness options={[{ ...models[0], reasoning: { supportedEfforts: ["high", "persistent"], defaultEffort: "high" } }]} />);
+    openPicker();
+    const slider = screen.getByRole("slider", { name: "Reasoning effort" });
+    fireEvent.change(slider, { target: { value: "1" } });
+    expect(slider).toHaveAttribute("aria-valuetext", "Persistent");
+    expect(screen.getByRole("button", { name: "Select model: Reasoner, Persistent" })).toBeVisible();
+  });
   it("falls back to a supported level when the saved effort is not advertised", () => {
     render(<ModelPicker models={[models[0]]} selectedId="codex::reasoner" label="Reasoner" effort="ultra"
       onSelect={vi.fn()} onSelectEffort={vi.fn()} open onOpenChange={vi.fn()} />);
@@ -178,6 +186,16 @@ describe("Model picker placement", () => {
     const menu = openPanel();
     expect(menu.style.left).toBe("-246px");
     expect(Number.parseInt(menu.style.left, 10) + 1194 + 320).toBeLessThanOrEqual(1280 - 12);
+  });
+
+  it("keeps the panel inside the viewport when the effort label shifts the trigger", () => {
+    const anchor = { left: 1100, top: 729, right: 1274, bottom: 769 };
+    stubLayout({ width: 1280, height: 800 }, { left: 240, top: 30, right: 1280, bottom: 800 }, anchor);
+    render(<div className="workspace"><Harness /></div>);
+    const menu = openPanel();
+    anchor.left += 30;
+    fireEvent.change(screen.getByRole("slider"), { target: { value: "1" } });
+    expect(Number.parseInt(menu.style.left, 10) + anchor.left + 320).toBeLessThanOrEqual(1280 - 12);
   });
 
   it("shrinks the panel when the container is narrower than the panel", () => {

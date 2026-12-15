@@ -3,11 +3,11 @@
   grid-template-columns: 260px minmax(0, 1fr) 420px !important;
 }
 .teammates-workspace:has(> .right-panel[data-open="false"]:not([hidden])) {
-  grid-template-columns: 260px minmax(0, 1fr) 64px !important;
+  grid-template-columns: 260px minmax(0, 1fr) 52px !important;
 }
 .workspace-context.right-panel {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 64px;
+  grid-template-columns: minmax(0, 1fr) 52px;
   grid-column: 3;
   grid-row: 1 / -1;
   padding: 0;
@@ -25,6 +25,7 @@
 }
 .workspace-context.right-panel[data-open="false"] {
   grid-template-columns: minmax(0, 1fr);
+  border-left: 0;
 }
 .right-panel__body {
   display: flex;
@@ -56,19 +57,20 @@
   min-height: 0;
   overflow: hidden;
 }
+.right-panel__page > p[role="status"] { padding: 0 24px; color: var(--ink-muted); }
 .right-panel__rail {
   display: flex;
   flex-direction: column;
   align-items: stretch;
   min-height: 0;
-  padding: 14px 4px 12px;
-  background: var(--sidebar-surface);
+  padding: 12px 3px;
+  background: var(--surface);
   border-left: 1px solid var(--line);
 }
 .right-panel__rail .right-panel__sections {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
   padding: 0;
   border: 0;
   overflow-y: auto;
@@ -80,22 +82,19 @@
 .right-panel__rail .right-panel__sections::-webkit-scrollbar { display: none; }
 .right-panel__rail .right-panel__sections [role="tab"] {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 6px;
-  padding: 0 0 4px;
-  min-height: 66px;
+  justify-content: center;
+  padding: 0;
+  min-height: 44px;
   border: 0;
-  font-size: 11px;
-  font-weight: 400;
   color: var(--ink-muted);
   background: transparent;
 }
 .right-panel__rail-icon {
   display: grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
+  width: 36px;
+  height: 36px;
   border-radius: 8px;
 }
 .right-panel__rail [role="tab"]:hover .right-panel__rail-icon {
@@ -103,11 +102,17 @@
 }
 .right-panel__rail [role="tab"][aria-selected="true"] {
   color: var(--ink);
-  font-weight: 550;
 }
 .right-panel__rail [role="tab"][aria-selected="true"] .right-panel__rail-icon {
   background: var(--surface-hover);
   color: var(--ink);
+}
+.right-panel__rail .right-panel__sections [role="tab"]:focus-visible {
+  outline: 0;
+}
+.right-panel__rail [role="tab"]:focus-visible .right-panel__rail-icon {
+  outline: 2px solid var(--ink-muted);
+  outline-offset: 2px;
 }
 .right-panel .workspace-activity,
 .right-panel .workspace-library,
@@ -169,6 +174,7 @@
   padding-top: 12px;
   margin-top: 22px;
 }
+.workspace-library > .repository-files { border-bottom: 0; margin-bottom: 0; }
 .workspace-library__technical > summary {
   min-height: 44px;
   display: list-item;
@@ -276,13 +282,13 @@
   .teammates-workspace:has(> .right-panel:not([hidden])),
   .teammates-workspace:has(> .right-panel[data-open="false"]:not([hidden])),
   .teammates-workspace:has(> .right-panel[data-open="true"]:not([hidden])) {
-    grid-template-columns: minmax(0, 1fr) 64px !important;
+    grid-template-columns: minmax(0, 1fr) 52px !important;
   }
   .workspace-context.right-panel:not([hidden]) {
     position: fixed;
     inset: 0 0 0 auto;
     z-index: 70;
-    width: 64px;
+    width: 52px;
     height: 100dvh;
   }
   .workspace-context.right-panel[data-open="true"]:not([hidden]) {
@@ -362,7 +368,7 @@
 /* Profile and project inspectors occupy the content column, never the tool strip. */
 @media (min-width: 851px) {
   .teammates-workspace:has(> .right-panel[data-replaced="true"]:not([hidden])) {
-    grid-template-columns: 260px minmax(0, 1fr) 356px 64px !important;
+    grid-template-columns: 260px minmax(0, 1fr) 356px 52px !important;
   }
   .workspace-context.right-panel[data-replaced="true"] { grid-column: 4; }
   .teammates-workspace:has(> .right-panel[data-replaced="true"]) > .workspace-context:not(.right-panel) {
@@ -371,7 +377,7 @@
 }
 @media (max-width: 850px) {
   .teammates-workspace:has(> .right-panel[data-replaced="true"]) > .workspace-context:not(.right-panel) {
-    inset: 0 64px 0 auto; width: min(356px, calc(100vw - 64px)); max-width: calc(100vw - 64px);
+    inset: 0 52px 0 auto; width: min(356px, calc(100vw - 52px)); max-width: calc(100vw - 52px);
   }
 }
 

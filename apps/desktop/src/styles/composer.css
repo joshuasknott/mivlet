@@ -135,6 +135,7 @@
 }
 
 .composer-input {
+  position: relative;
   flex: 1 1 auto;
   width: 100%;
   min-height: 140px;
@@ -153,7 +154,7 @@
   overflow-y: auto;
 }
 
-.composer-input:empty::before { content: attr(data-placeholder); color: var(--ink-soft); pointer-events: none; }
+.composer-input[data-empty="true"]::before { position: absolute; content: attr(data-placeholder); color: var(--ink-soft); pointer-events: none; }
 .connector-mention { display: inline; white-space: nowrap; font-weight: 550; line-height: inherit; color: var(--ink); }
 .connector-mention > span { display: inline; }
 .connector-mention svg, .connector-mention img { display: inline-block; width: 15px; height: 15px; margin-right: 5px; vertical-align: -2px; object-fit: contain; }

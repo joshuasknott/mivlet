@@ -144,7 +144,7 @@ fn recover_lost_renderer(app: tauri::AppHandle) {
         })
         .await;
         if result.is_ok_and(retry_requested) {
-            app.request_restart();
+            crate::account_session::relaunch(&app);
         } else {
             app.exit(1);
         }

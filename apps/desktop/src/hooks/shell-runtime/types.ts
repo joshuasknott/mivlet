@@ -51,6 +51,9 @@ export interface ShellRuntime {
   activeAgentId: string;
   /** New accounts finish this setup after provider readiness, before workspace access. */
   firstAgentSetupRequired: boolean;
+  /** One creation handoff, scoped to this workspace; never restored as new work. */
+  pendingAgentWelcomeId: string | null;
+  acknowledgeAgentWelcome: (agentId: string) => void;
   completeFirstAgentSetup: (setup: {
     name: string;
     instructions: string;

@@ -15,6 +15,7 @@ import type {
   MivletAgentProfile,
 } from "@mivlet/protocol";
 import { MagnifyingGlass } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
+import { Files } from "@phosphor-icons/react/dist/csr/Files";
 import { useWorkspaceLocalFiles } from "../../hooks/useWorkspaceLocalFiles";
 import { NativeExecutionSetup } from "./NativeExecutionSetup";
 import { NativeCommandJobs } from "./NativeCommandJobs";
@@ -195,11 +196,12 @@ export function WorkspaceLibrary({
           ))}
       </div>
       {!filtered.length && (
-        <p className="right-panel__empty">
-          {search || origin !== "all"
-            ? "No files match your search."
-            : "Files shared or created here will appear here."}
-        </p>
+        search || origin !== "all" ? <p className="right-panel__empty">No files match your search.</p> :
+          <div className="panel-empty-state">
+            <Files size={28} aria-hidden="true" />
+            <h3>Keep useful context close</h3>
+            <p>Add files for this agent to use in conversations. Files created here will appear here too.</p>
+          </div>
       )}
       <PanelPagination
         total={filtered.length}
@@ -211,6 +213,7 @@ export function WorkspaceLibrary({
           if (region.current) region.current.scrollTop = 0;
         }}
       />
+      <NativeExecutionSetup />
       <details
         className="workspace-library__technical"
         onToggle={(event) => setTechnical(event.currentTarget.open)}
@@ -218,7 +221,6 @@ export function WorkspaceLibrary({
         <summary>Agent files &amp; setup</summary>
         {technical && (
           <>
-            <NativeExecutionSetup />
             <NativeCommandJobs workspaceId={workspaceId} agents={agents} />
             <Suspense fallback={<p role="status">Loading repository…</p>}>
               <RepositoryFiles workspaceId={workspaceId} agents={agents} />

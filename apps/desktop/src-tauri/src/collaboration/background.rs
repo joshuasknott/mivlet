@@ -28,7 +28,8 @@ pub(crate) fn eligible(item: &Work, agent: &MivletAgentProfile) -> bool {
         .model_option_id
         .split_once("::")
         .map(|(provider, _)| provider);
-    item.permission_mode == "read-only"
+    item.origin.as_deref() != Some("agent-welcome")
+        && item.permission_mode == "read-only"
         && item.attachments.is_empty()
         && item.parent_id.is_none()
         && item.project_id.is_none()

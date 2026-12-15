@@ -97,6 +97,16 @@ beforeEach(() => {
 });
 
 describe("usage dashboard", () => {
+  it("gives an empty period useful guidance without presenting unknown costs as zero", async () => {
+    vi.mocked(readProviderUsage).mockResolvedValue({ ...report, models: [] });
+    render(<ProviderUsageDetails />);
+    expect(await screen.findByText("No usage in this period")).toBeVisible();
+    expect(screen.getByText("Try a different date range or provider.")).toBeVisible();
+    expect(screen.queryByText(/\$0/)).not.toBeInTheDocument();
+    expect(within(screen.getByText("Estimated API equivalent").closest("div")!).getByText("Unavailable")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Refresh usage" })).toBeEnabled();
+  });
+
   it("hides cached private usage after the owner changes", async () => {
     setActiveRuntimeDataScope("first", "account-a");
     const view = render(<ProviderUsageDetails />);

@@ -26,7 +26,7 @@ export function ProviderModelSettings({ models, hiddenModelIds, onChange }: {
         <div className="provider-model-settings__list">
           {visible.map((model) => <label className="provider-model-settings__row" key={model.id}>
             <input type="checkbox" checked={!hiddenModelIds.includes(model.id)} onChange={(event) => onChange(model.id, event.target.checked)} />
-            <span><strong>{model.label}</strong><small>{model.modelId}</small></span>
+            <span title={model.modelId}><strong>{model.label}</strong></span>
             <small className="provider-model-settings__availability" data-available={model.available}>{model.available ? "Available" : "Unavailable"}</small>
           </label>)}
           {!visible.length ? <p>No matching models.</p> : null}

@@ -19,6 +19,7 @@ import { MessageMarkdown } from "./MessageMarkdown";
 import { MessageAttachments } from "./MessageAttachments";
 import { ResponseSelection } from "./ResponseSelection";
 import { GeneratedResponse } from "./generated/GeneratedResponse";
+import { RequestRecovery } from "./RequestRecovery";
 import {
   ConversationFeedMessageTime,
   ConversationFeedPart,
@@ -103,6 +104,7 @@ type TurnProps = Pick<
   | "onMcpAppResourceRegister"
   | "onMcpAppResourceRelease"
   | "onOpenWorkspaceFiles"
+  | "onReviewModel"
 > & {
   turn: ConversationTurn;
   live: boolean;
@@ -393,7 +395,11 @@ export const ConversationTurnView = memo(function ConversationTurnView({
             </ResponseSelection>
           </div>
         ) : null}
-        {notices.map((part) => (
+        {notices.map((part) => part.kind === "notice" && part.error ? (
+          <RequestRecovery key={part.id} details={part.content} prompt={turn.prompt}
+            hasAttachments={Boolean(turn.attachments?.length)} onDraft={props.onDraftResponse}
+            onReviewModel={props.onReviewModel && props.agent.id !== "unavailable-author" ? () => props.onReviewModel!(props.agent.id) : undefined} />
+        ) : (
           <ConversationFeedPart
             key={`${part.kind}:${part.id}`}
             part={part}

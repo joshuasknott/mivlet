@@ -2,6 +2,16 @@
 
 Choose checks by the final diff. Documentation-only edits need link/command validation and `git diff --check`; they do not require compiling every application. Implementation changes need the relevant package tests, types, build, and any affected security or quality gates. Run the broad gate for cross-package work and release readiness, or when explicitly requested.
 
+Account onboarding regressions run with `pnpm --filter @mivlet/accounts test`
+and `pnpm --filter @mivlet/accounts build`. They cover one-document form
+navigation, authenticated OAuth continuation, retries and rejected handoffs.
+`node --test apps/desktop/scripts/dev-session.node-test.mjs` exercises real
+subprocess relaunches, normal closes and failures without provider credentials.
+Focused native coverage is in `clerk_identity::tests`, `account_session::tests`
+and `background_worker::windows::tests` (including busy-pipe and readiness
+fences). These checks do not establish live third-party login or packaged-app
+acceptance.
+
 Keep each pull request focused on one behavior or cleanup, with its reason and
 actual validation results. Use a separate branch and worktree per concurrent
 change; agree ownership before editing shared protocol, runtime, or lockfiles.

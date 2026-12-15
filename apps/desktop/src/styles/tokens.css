@@ -1,8 +1,8 @@
-/* Porcelain light and Graphite dark appearances, shared semantic tokens. */
+/* Paper light and Graphite dark appearances, shared semantic tokens. */
 
 :root {
   color-scheme: light;
-  color: #202124;
+  color: #242622;
   background: #ffffff;
   font-family: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-size: 14px;
@@ -12,28 +12,28 @@
   -webkit-font-smoothing: antialiased;
 
   /* Color */
-  --ink: #202124;
-  --ink-muted: #64676e;
-  --ink-soft: #64676e;
+  --ink: #242622;
+  --ink-muted: #62665e;
+  --ink-soft: #62665e;
   --surface: #ffffff;
   --surface-raised: #ffffff;
-  --surface-hover: #eaecef;
+  --surface-hover: #eeefea;
   --surface-overlay: #ffffff;
-  --sidebar-surface: #f5f5f7;
-  --panel-surface: #fcfcfd;
-  --conversation-action-surface: #292a2e;
-  --conversation-action-hover: #3d3f44;
+  --sidebar-surface: #f5f5f1;
+  --panel-surface: #fafaf7;
+  --conversation-action-surface: #242622;
+  --conversation-action-hover: #393c35;
   --conversation-action-ink: #ffffff;
   --conversation-action-line: transparent;
-  --user-message-surface: #202124;
-  --user-message-ink: #ffffff;
-  --tab-indicator: #202124;
+  --user-message-surface: #f0f1ec;
+  --user-message-ink: #242622;
+  --tab-indicator: #242622;
   --provider-monochrome: #111111;
-  --line: #e4e5e9;
-  --line-strong: #cdd0d7;
-  --accent: #202124;
-  --accent-subtle: #eef0f3;
-  --accent-line: #cdd0d7;
+  --line: #e4e5de;
+  --line-strong: #c9ccc2;
+  --accent: #242622;
+  --accent-subtle: #eeefea;
+  --accent-line: #c9ccc2;
   --accent-strong: #111111;
   --brand-copper: #6b6b6b;
   --positive: #397a4f;
@@ -44,14 +44,14 @@
   --destructive-subtle: #f9eceb;
 
   /* Typography */
-  --text-11: 10.5px;
-  --text-12: 11.5px;
-  --text-13: 12.5px;
-  --text-14: 13px;
-  --text-15: 14px;
-  --text-16: 15px;
-  --text-20: 18px;
-  --text-30: 26px;
+  --text-11: 12px;
+  --text-12: 12px;
+  --text-13: 13px;
+  --text-14: 14px;
+  --text-15: 15px;
+  --text-16: 16px;
+  --text-20: 20px;
+  --text-30: 28px;
 
   /* Spacing */
   --space-2: 8px;
@@ -64,9 +64,9 @@
   --ease-out: cubic-bezier(.2, .8, .2, 1);
 
   /* Geometry and elevation */
-  --radius-1: 5px;
-  --radius-2: 7px;
-  --radius-3: 9px;
+  --radius-1: 8px;
+  --radius-2: 10px;
+  --radius-3: 14px;
   --radius-pill: 9999px;
   --shadow-1: 0 2px 6px rgba(32, 33, 36, 0.025);
   --shadow-2: 0 8px 28px rgba(32, 33, 36, 0.07), 0 1px 3px rgba(32, 33, 36, 0.025);
@@ -82,29 +82,29 @@
 :root[data-theme="dark"],
 .desktop-frame[data-theme="dark"] {
   color-scheme: dark;
-  --ink: #e8ebf0;
-  --ink-muted: #adb6c4;
-  --ink-soft: #a4adb9;
-  --surface: #191c21;
-  --surface-raised: #22272f;
-  --surface-hover: #2b313b;
-  --surface-overlay: #22272f;
-  --sidebar-surface: #121519;
-  --panel-surface: #15181d;
-  --conversation-action-surface: #171b20;
-  --conversation-action-hover: #252a32;
-  --conversation-action-ink: #d0d5dd;
-  --conversation-action-line: #343b46;
-  --user-message-surface: #303641;
-  --user-message-ink: #e8ebf0;
-  --tab-indicator: #8eb6ff;
+  --ink: #edeFE8;
+  --ink-muted: #adb2a7;
+  --ink-soft: #adb2a7;
+  --surface: #191c1a;
+  --surface-raised: #222622;
+  --surface-hover: #2b302a;
+  --surface-overlay: #222622;
+  --sidebar-surface: #141714;
+  --panel-surface: #1c201c;
+  --conversation-action-surface: #242a24;
+  --conversation-action-hover: #30372f;
+  --conversation-action-ink: #edf0e8;
+  --conversation-action-line: #42493e;
+  --user-message-surface: #2a3029;
+  --user-message-ink: #edeFE8;
+  --tab-indicator: #edeFE8;
   --provider-monochrome: #f2f2f2;
-  --line: #2a3039;
-  --line-strong: #3b4451;
-  --accent: #d0d5dd;
-  --accent-subtle: #2b313b;
-  --accent-line: #566273;
-  --accent-strong: #e8ebf0;
+  --line: #323830;
+  --line-strong: #484f43;
+  --accent: #dbe0d4;
+  --accent-subtle: #2b302a;
+  --accent-line: #626c5a;
+  --accent-strong: #edf0e8;
   --brand-copper: #a9a9a9;
   --positive: #7ec18d;
   --positive-subtle: rgba(126, 193, 141, 0.13);

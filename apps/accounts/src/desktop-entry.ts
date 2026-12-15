@@ -35,7 +35,7 @@ export function desktopEntry(search: string, issuer: string, clientId: string) {
     params.get("client_id") !== clientId ||
     params.get("response_type") !== "code" ||
     params.get("code_challenge_method") !== "S256" ||
-    params.get("prompt") !== "consent" ||
+    (params.has("prompt") && params.get("prompt") !== "consent") ||
     !/^[A-Za-z0-9_-]{43}$/.test(params.get("code_challenge") ?? "") ||
     !/^[A-Za-z0-9_-]{32,128}$/.test(params.get("state") ?? "")
   )
@@ -77,11 +77,8 @@ export async function openDesktopEntry(
     redirectUrl: string;
   }) => Promise<void>,
   navigate: (url: string) => void,
-  authorizationUrl?: string,
 ) {
-  if (sessionId && authorizationUrl) {
-    navigate(authorizationUrl);
-  } else if (sessionId) {
+  if (sessionId) {
     await signOut({ sessionId, redirectUrl: destination });
   } else {
     navigate(destination);
@@ -136,8 +133,4 @@ export function desktopContinuation(
     storage.removeItem(CONTINUATION_KEY);
     throw error;
   }
-}
-
-export function clearDesktopContinuation(storage: ContinuationStore) {
-  storage.removeItem(CONTINUATION_KEY);
 }

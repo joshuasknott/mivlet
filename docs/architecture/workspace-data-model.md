@@ -94,6 +94,15 @@ saved history and authorship; active work, schedules, and sole project membershi
 must be resolved first. The executing agent cannot delete itself.
 Reassign a designated project lead before deleting that agent.
 
+Creating an agent in desktop setup or the agent editor opens its permanent main
+Chat and queues one short provider-generated welcome, tailored to its name,
+instructions and scoped context. This `agent-welcome` Work has a single text
+turn, no tools and no fabricated user message. Native admission is idempotent
+and skips Chats with existing history or Work. Returning to the Chat does not
+send another welcome; interruption requires explicit continuation. An otherwise
+empty workspace also opens its already-created first agent's Chat. Chat-based
+agent creation still does not start work automatically.
+
 Native mutations bind the exact work generation, run, tool call, approval, and
 argument digest. Roster writes, team changes, and their receipts commit in one
 encrypted-store transaction. `agentRevision` prevents delayed renderer snapshots

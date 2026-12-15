@@ -36,6 +36,14 @@ contribution; it does not require a handoff back to the lead.
 
 ## Execution ownership
 
+Work captures the agent's saved model selection, including an empty selection
+for Automatic. At the first `bind-work`, native storage pins the concrete
+provider/model from that conversation's exact queued attempt. Later turns use
+that pinned route and fail closed if it is unavailable; they cannot silently
+switch providers. Profile changes still invalidate the captured selection.
+Only an explicit, reconciled Continue starts a new generation and resolves the
+current selection again. Older Work records remain readable without a pin.
+
 Workspace agent mentions use this same execution owner and native repository.
 `start-work.recipientIds` contains explicitly resolved stable workspace IDs;
 it does not change conversation or project membership. The composer persists
@@ -121,6 +129,12 @@ Windows Job contains the worker and its provider descendants, with 48-process
 and 3 GiB limits and kill-on-close. No shell fallback, elevated service or job
 breakaway is used. Restore/delete holds the owner fence and requires the worker
 to stop before touching its storage.
+
+Status reads in the desktop are serialized and require both ownership and
+readiness before contacting the worker. A temporary recovery/maintenance lock
+alone is not a connected worker. The single status pipe can be busy during
+another status or Stop connection; clients wait within the existing three-second
+deadline before sending. They never retry a request after a write or read.
 
 Approved native commands use the lifecycle from PR #140, on which this PR is
 explicitly stacked. `repository-run`, `repository-start`, `workspace-run`,

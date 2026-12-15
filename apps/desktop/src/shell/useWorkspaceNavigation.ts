@@ -45,7 +45,8 @@ export function useWorkspaceNavigation(options: {
   const [layout, setLayout] = useState<ConversationLayout>(emptyLayout);
   const restored = useRef(false);
   const narrow = useMediaQuery("(max-width: 850px)");
-  const phone = useMediaQuery("(max-width: 700px)");
+  // Navigation and the tool rail must collapse at the same breakpoint.
+  const phone = narrow;
   // One contextual right panel replaces history, details and computer panels.
   const [contextOpen, setContextOpen] = useState(false);
   const [projectDetailsId, setProjectDetailsId] = useState<string | null>(null);

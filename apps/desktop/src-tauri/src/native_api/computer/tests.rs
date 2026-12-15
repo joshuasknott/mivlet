@@ -103,6 +103,8 @@ fn image_egress_rejects_tampered_missing_duplicate_or_unpaired_results_and_unsup
         assert!(wire::attach(provider, &mut body("openai"), "visual", &capture()).is_err());
         assert!(!supported_model(provider, "vision"));
     }
+    assert!(supported_model("openai", "gpt-6.3-astra"));
+    assert!(!supported_model("custom", "gpt-6.3-astra"));
     assert!(!supported_model("openai", "unknown-vision"));
     let mut oversized = capture();
     oversized.png.resize(4 * 1024 * 1024 + 1, 0);

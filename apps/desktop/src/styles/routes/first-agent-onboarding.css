@@ -38,7 +38,7 @@
 .first-agent-onboarding__eyebrow {
   margin: 0 0 12px;
   color: var(--ink-muted);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
 }
 .first-agent-setup h1 {
@@ -66,7 +66,7 @@
 .first-agent-onboarding__field {
   display: grid;
   gap: 8px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
 }
 .first-agent-onboarding__field input,
@@ -92,13 +92,13 @@
 }
 .first-agent-onboarding__field small {
   color: var(--ink-muted);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 400;
 }
 .first-agent-onboarding__feedback {
   margin: 0;
   color: var(--danger, #ad3a3a);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.5;
 }
 .first-agent-onboarding__submit {

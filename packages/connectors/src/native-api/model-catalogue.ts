@@ -7,6 +7,15 @@ export const MAX_TOKENS_DEFAULT = 2_048;
 
 const CATALOGUE: Record<string, Record<string, ModelCapabilities>> = {
   openai: {
+    "gpt-6.3-astra": {
+      contextWindow: 1_050_000,
+      maxOutputTokens: 128_000,
+      streaming: true,
+      tools: true,
+      vision: true,
+      reasoning: true,
+      structuredOutput: true
+    },
     "gpt-5.2": {
       contextWindow: 400_000,
       maxOutputTokens: 128_000,

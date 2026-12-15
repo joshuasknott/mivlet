@@ -146,14 +146,7 @@ fn account_entry_preserves_mode_without_repeating_authentication() {
         let params: std::collections::BTreeMap<_, _> = entry.query_pairs().into_owned().collect();
         assert_eq!(params["mode"], expected);
         let continuation = url::Url::parse(&params["authorization_url"]).unwrap();
-        assert_eq!(
-            continuation
-                .query_pairs()
-                .find(|(key, _)| key == "prompt")
-                .unwrap()
-                .1,
-            "consent"
-        );
+        assert!(!continuation.query_pairs().any(|(key, _)| key == "prompt"));
         assert!(continuation
             .as_str()
             .contains("state=fixture&code_challenge=fixture"));

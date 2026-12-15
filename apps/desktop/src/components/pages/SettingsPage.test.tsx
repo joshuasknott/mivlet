@@ -94,6 +94,26 @@ function renderTab(activeTab: React.ComponentProps<typeof SettingsPage>["activeT
 }
 
 describe("SettingsPage", () => {
+  it("opens a new section at the top while preserving scroll during same-section updates", () => {
+    const props = {
+      runtime: stubRuntime(),
+      theme: "light" as const,
+      onThemeChange: vi.fn(),
+      activeTab: "general" as const,
+      workspaceName: "Local workspace"
+    };
+    const view = render(<SettingsPage {...props} />);
+    const scroller = view.container.querySelector<HTMLElement>(".settings-page__content")!;
+    scroller.scrollTop = 600;
+
+    view.rerender(<SettingsPage {...props} theme="dark" />);
+    expect(view.container.querySelector(".settings-page__content")?.scrollTop).toBe(600);
+
+    view.rerender(<SettingsPage {...props} activeTab="models" />);
+    expect(screen.getByRole("heading", { name: "Models" })).toBeVisible();
+    expect(view.container.querySelector(".settings-page__content")?.scrollTop).toBe(0);
+  });
+
   it("polls external access only while its disclosure is open without starting the server", async () => {
     vi.useFakeTimers();
     vi.mocked(getMcpServerStatus).mockResolvedValue({

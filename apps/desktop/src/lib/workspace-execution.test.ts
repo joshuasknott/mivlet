@@ -376,6 +376,40 @@ describe("workspace execution (deterministic fixtures, no live provider)", () =>
     expect(parallel.getSnapshot().sessions).toHaveLength(2);
     parallel.dispose();
   });
+  it("resolves Automatic once and uses the native pin on later turns", async () => {
+    const alternate = { ...provider, id: "other" };
+    const alternateModels = providerModelOptions([{ provider: alternate, models: alternate.models }]);
+    const { service } = fixture([
+      fixtureWork("new", "a", { modelOptionId: "" }),
+      fixtureWork("pinned", "b", { modelOptionId: "", resolvedModelOptionId: models[0].id }),
+    ]);
+    await service.refresh();
+    service.admit(agents, [...alternateModels, ...models], [alternate, provider], "read-only");
+    expect(service.getSnapshot().sessions.map(session => session.model.providerId)).toEqual(["other", "fixture"]);
+    await service.dispose();
+  });
+  it("fails closed when Automatic's pinned route becomes unavailable", async () => {
+    const { service, command } = fixture([
+      fixtureWork("pinned", "a", { modelOptionId: "", resolvedModelOptionId: "missing::model" }),
+    ]);
+    await service.refresh();
+    service.admit(agents, models, [provider], "read-only");
+    expect(service.getSnapshot().sessions).toHaveLength(0);
+    await vi.waitFor(() => expect(command).toHaveBeenCalledWith("fixture", expect.objectContaining({
+      action: "work-status", id: "pinned", status: "failed",
+    })));
+    await service.dispose();
+  });
+  it("counts pinned Automatic attempts toward the provider concurrency limit", async () => {
+    const { service } = fixture([
+      fixtureWork("running", "a", { status: "running", modelOptionId: "", resolvedModelOptionId: models[0].id }),
+      fixtureWork("next", "b", { modelOptionId: "" }),
+    ]);
+    await service.refresh();
+    service.admit(agents, models, [{ ...provider, backendType: "claude-agent" } as BackendProvider], "read-only");
+    expect(service.getSnapshot().sessions).toHaveLength(0);
+    await service.dispose();
+  });
   it("freezes descendants before awaiting cancellation and leaves unrelated work current", async () => {
     const { service, command } = fixture([
       fixtureWork("root", "a"),

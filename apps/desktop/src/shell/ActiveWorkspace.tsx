@@ -27,6 +27,7 @@ import {
 import { useEventIngress } from "../hooks/useEventIngress";
 import type { ShellRuntime } from "../hooks/useShellRuntime";
 import { ExecutionApprovalRouter } from "../lib/execution-approvals";
+import { resolveProviderModelOption } from "../lib/provider-models";
 import {
   enqueueWorkspaceDispose,
   WorkspaceExecution,
@@ -57,6 +58,7 @@ import {
   saveWorkspaceDraft,
   selectWorkspaceAgent,
   updateWorkspaceProject,
+  welcomeWorkspaceAgent,
 } from "./workspace-actions";
 import { useWorkspaceNavigation } from "./useWorkspaceNavigation";
 import { WorkspaceMenuBar } from "./WorkspaceMenuBar";
@@ -106,7 +108,7 @@ export function ActiveWorkspace({
   const [conversationDialog, setConversationDialog] =
     useState<ConversationDialogTarget | null>(null);
   const [agentEditor, setAgentEditor] = useState<{ id?: string } | null>(null);
-  const [createdAgentId, setCreatedAgentId] = useState<string | null>(null);
+  const welcomeStarted = useRef<string | null>(null);
   const [schedules, setSchedules] = useState<{
     agentId?: string;
     projectId?: string;
@@ -284,12 +286,33 @@ export function ActiveWorkspace({
       text,
     );
   useEffect(() => {
-    if (!createdAgentId) return;
-    const created = runtime.agents.find((agent) => agent.id === createdAgentId);
-    if (!created) return;
-    setCreatedAgentId(null);
-    void selectAgent(created, true).catch((error) => service.report(error));
-  }, [createdAgentId, runtime.agents]);
+    const agentId = runtime.pendingAgentWelcomeId ?? (
+      state.data.conversations.length === 0 && state.data.work.length === 0
+      && runtime.agents.length === 1 ? runtime.agents[0]?.id : null
+    );
+    if (!agentId || state.loading || !runtime.runtimeSnapshotReady
+      || runtime.runtimeSnapshotError || runtime.accountWorkspacePending
+      || welcomeStarted.current === agentId) return;
+    const profile = runtime.agents.find((agent) => agent.id === agentId);
+    if (!profile) return;
+    const model = resolveProviderModelOption(runtime.modelOptions, profile.modelId);
+    if (!model) {
+      service.report(new Error("Choose an available connected model for this agent's welcome."));
+      return;
+    }
+    // Persist Automatic as an exact route before native Work captures it.
+    // Wait for the updated profile to render so flushSnapshot saves that route.
+    if (profile.modelId !== model.id) {
+      runtime.updateAgent(agentId, { modelId: model.id });
+      return;
+    }
+    welcomeStarted.current = agentId;
+    void welcomeWorkspaceAgent({ runtime, service, open: nav.open }, agentId)
+      .catch((error) => service.report(error))
+      .finally(() => runtime.acknowledgeAgentWelcome(agentId));
+  }, [runtime.pendingAgentWelcomeId, runtime.runtimeSnapshotReady,
+    runtime.runtimeSnapshotError, runtime.accountWorkspacePending, runtime.agents, runtime.modelOptions,
+    state.loading, state.data.conversations.length, state.data.work.length, service]);
   const indicators = conversationIndicators(
     state.data.conversations,
     state.data.work,
@@ -395,6 +418,7 @@ export function ActiveWorkspace({
           }}
           onNewConversation={newConversation}
           onSearch={() => setSearchOpen(true)}
+          onSingleView={() => nav.actLayout({ type: "single" })}
           hidden={nav.phone && !nav.mobileNavigation}
           agents={runtime.agents}
           projects={projects.projects}
@@ -505,7 +529,6 @@ export function ActiveWorkspace({
           setConversationDialog={setConversationDialog}
           agentEditor={agentEditor}
           setAgentEditor={setAgentEditor}
-          setCreatedAgentId={setCreatedAgentId}
           settings={settings}
           setSettings={setSettings}
           settingsTab={settingsTab}

@@ -25,11 +25,29 @@ describe("conversation turns", () => {
   it("keeps a request rejected before execution visible without resend controls", () => {
     render(<ConversationFeed {...props} state={{ ...initial, currentAttemptId: null, running: false }} pendingTurns={[{ id: "failed", prompt: "Create the fixture file", startedAt: "2026-09-12T10:00:00Z", parts: [{ id: "error", kind: "notice", error: true, content: "Computer status unavailable" }] }]} />);
     expect(screen.getByText("Create the fixture file")).toBeVisible();
+    expect(screen.getByRole("heading", { name: "This request couldn’t finish" })).toBeVisible();
+    fireEvent.click(screen.getByText("Technical details"));
     expect(screen.getByText("Computer status unavailable")).toBeVisible();
     expect(screen.queryByRole("button", { name: "Edit & resend" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Retry�" })).toBeNull();
     expect(screen.getByRole("button", { name: "Copy message" })).toBeVisible();
     expect(document.querySelector("time")).toHaveAttribute("datetime", "2026-09-12T10:00:00Z");
+  });
+  it("recovers a model mismatch into a reviewable draft without resubmitting work", () => {
+    const onDraftResponse = vi.fn();
+    const onReviewModel = vi.fn();
+    render(<ConversationFeed {...props} onDraftResponse={onDraftResponse} onReviewModel={onReviewModel}
+      authors={{ failed: agent }} requireAuthor state={{ ...initial, currentAttemptId: null, running: false }}
+      pendingTurns={[{ id: "failed", prompt: "Review my plan", parts: [{ id: "error", kind: "notice", error: true, content: "The queued provider/model differs from this agent's saved selection." }] }]} />);
+    expect(onDraftResponse).not.toHaveBeenCalled();
+    expect(onReviewModel).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Review model" }));
+    expect(onReviewModel).toHaveBeenCalledWith("a");
+    fireEvent.click(screen.getByRole("button", { name: "Edit request" }));
+    expect(onDraftResponse).toHaveBeenCalledExactlyOnceWith("Review my plan");
+    expect(screen.getByRole("button", { name: "Added to draft" })).toBeDisabled();
+    expect(screen.getByRole("status")).toHaveTextContent("Review it before sending");
+    expect(screen.queryByRole("button", { name: /retry|resend/i })).toBeNull();
   });
   it("offers workspace files only after a successful file tool result", () => {
     const open = vi.fn();

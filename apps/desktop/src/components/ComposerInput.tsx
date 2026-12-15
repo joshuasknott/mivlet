@@ -202,6 +202,7 @@ export function ComposerInput({
       aria-controls={mentionPickerId}
       aria-activedescendant={mentionActiveId}
       data-placeholder={placeholder}
+      data-empty={value.trim().length === 0}
       onInput={(event) => {
         if (!composing.current) onChange(plainText(event.currentTarget));
         notifySelection();

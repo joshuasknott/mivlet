@@ -31,6 +31,7 @@ import { ConversationFeed } from "../components/conversation/ConversationFeed";
 import type { ComposerInputHandle } from "../components/ComposerInput";
 import type { ComposerAttachment } from "../lib/types";
 import { ConversationIdentity } from "./ConversationIdentity";
+import { ConversationWelcome, ConversationStarters } from "../components/conversation/ConversationWelcome";
 import { agentPresence } from "../lib/agent-presence";
 import { resolveWorkspaceMentions } from "../lib/collaboration-mentions";
 import { ContextRecoveryPanel } from "../components/conversation/ContextRecoveryPanel";
@@ -342,7 +343,7 @@ export function ConversationPane({
       state: session.state!,
       agent: session.profile,
       suppressPrompt: Boolean(
-        session.work.parentId || session.work.runIds.length > 0,
+        session.work.origin === "agent-welcome" || session.work.parentId || session.work.runIds.length > 0,
       ),
     }));
   const baseState = liveStates[0]?.state ?? idleAgentState;
@@ -538,8 +539,7 @@ export function ConversationPane({
     !history?.messages.length &&
     !liveStates.length &&
     !work.length &&
-    !approvals.length &&
-    !sideChat;
+    !approvals.length;
   const renderApprovalPanel = (items: ApprovalRequest[], label: string) =>
     items.length ? (
       <Suspense fallback={null}>
@@ -695,7 +695,7 @@ export function ConversationPane({
             {history ? (
               <ConversationRecap work={work} onInspect={onInspectWork} />
             ) : null}
-            {history ? (
+            {history && !empty ? (
               <ConversationRestore
                 workspaceId={service.workspaceId}
                 conversationId={room.id}
@@ -750,6 +750,7 @@ export function ConversationPane({
                 );
               }}
               onOpenWorkspaceFiles={onComputer}
+              onReviewModel={onAgentSettings}
               decisionEvents={state.data.facts.filter(
                 (fact) =>
                   fact.projectId === room.projectId &&
@@ -881,11 +882,7 @@ export function ConversationPane({
               </button>
             </p>
           ) : null}
-          {empty ? (
-            <div className="team-conversation-welcome">
-              <h1>What would you like to work on?</h1>
-            </div>
-          ) : null}
+          {empty ? <ConversationWelcome agent={displayAgent} /> : null}
           {scroll.showLatest ? (
             <button
               type="button"
@@ -936,7 +933,7 @@ export function ConversationPane({
             modelScope={
               recipient === "discussion"
                 ? `${displayAgent.name} leads this discussion using this model. Other participants use their own saved models if invited.`
-                : `Model for ${displayAgent.name}. Changes apply to this agent's future requests.`
+                : `${profile?.modelId ? `Model for ${displayAgent.name}.` : `Automatic currently uses ${model?.label ?? "an available model"}.`} Changes apply to this agent's future requests.`
             }
             selectedReasoningEffort={profile?.reasoningEffort}
             fastMode={profile?.fastMode}
@@ -955,7 +952,7 @@ export function ConversationPane({
                   fastMode: false,
                 });
             }}
-            placeholder="Message…"
+            placeholder={`Message ${displayAgent.name}…`}
             inThread
             isWorking={running.length > 0}
             allowQueue
@@ -1001,6 +998,9 @@ export function ConversationPane({
               ) : undefined
             }
           />
+          {empty && !composer.text.trim() && !composer.attachments.length ? (
+            <ConversationStarters onChoose={(prompt) => { composer.setText(prompt); focus(); }} />
+          ) : null}
         </div>
       </div>
     </AssistantConversationRuntime>

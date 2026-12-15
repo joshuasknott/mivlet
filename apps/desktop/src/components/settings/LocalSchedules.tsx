@@ -69,7 +69,7 @@ function SchedulesWorkspace({ workspaceId, runtime, onOpenResult, initialAgentId
       </div>
       <ScheduleResults workspaceId={workspaceId} scheduleId={schedule.id} onOpenResult={onOpenResult ? (threadId) => onOpenResult(schedule.agentId, threadId) : undefined} />
     </article>)}
-    {schedules.data && !visibleSchedules.length ? <p className="schedule-list__empty">No schedules yet.</p> : null}
+    {schedules.data && !visibleSchedules.length ? <div className="schedule-list__empty"><strong>Make room for a routine</strong><p>Try a morning planning prompt or a weekly project review. Choose New schedule to set the time and instructions.</p></div> : null}
     {status ? <p role="status">{status}</p> : null}
     {!project ? <EventAutomations runtime={runtime} workspaceId={workspaceId} schedules={schedules.data ?? []} initialAgentId={effectiveFilterAgentId} onOpenResult={onOpenResult} /> : null}
   </div>;

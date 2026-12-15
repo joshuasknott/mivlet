@@ -178,7 +178,25 @@ pub(crate) fn begin_close() -> bool {
 
 pub(crate) async fn restart(app: tauri::AppHandle) {
     if close_session(&app).await {
-        app.restart();
+        relaunch(&app);
+    }
+}
+
+fn development_restart(debug: bool, launcher: Option<&str>) -> bool {
+    debug && launcher == Some("1")
+}
+
+pub(crate) fn relaunch(app: &tauri::AppHandle) {
+    if development_restart(
+        cfg!(debug_assertions),
+        std::env::var("MIVLET_DEV_ACCOUNT_RESTART").ok().as_deref(),
+    ) {
+        // A replacement spawned inside the exiting Windows dev CLI can die
+        // with its launcher's job. The persistent UI-server owner must launch
+        // the next process after this account's teardown has completed.
+        app.exit(75);
+    } else {
+        app.request_restart();
     }
 }
 
@@ -255,6 +273,13 @@ pub fn account_theme(value: Option<String>) -> Result<String, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn only_an_explicit_debug_launcher_owns_account_restarts() {
+        assert!(development_restart(true, Some("1")));
+        assert!(!development_restart(false, Some("1")));
+        assert!(!development_restart(true, None));
+        assert!(!development_restart(true, Some("true")));
+    }
     #[test]
     fn transitions_reject_other_accounts_and_all_late_dispatch() {
         assert!(check("a", "a", false).is_ok());

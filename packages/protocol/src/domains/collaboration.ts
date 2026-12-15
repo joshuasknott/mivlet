@@ -138,7 +138,7 @@ export interface CollaborationWorkItem {
   /** Durable attachment references recorded at submission and refreshed at dispatch. */
   attachments?: WorkAttachment[];
   /** Where the request came from. Absent legacy Work predates origins (chat). */
-  origin?: "chat" | "schedule" | "external-client";
+  origin?: "chat" | "schedule" | "external-client" | "agent-welcome";
   /** Native client grant identity; never an OAuth credential or approval. */
   externalClient?: { grantId: string; clientName: string };
   permissionMode: import("./approvals").PermissionMode;
@@ -177,8 +177,10 @@ export interface CollaborationWorkItem {
   maxTokens: number;
   runIds: string[];
   currentRunId?: string;
-  /** Captured route is immutable for an admitted assignment. */
+  /** Captured agent selection; an empty value means Automatic. */
   modelOptionId: string;
+  /** Concrete provider/model pinned by native binding for this generation. */
+  resolvedModelOptionId?: string;
   outputs: WorkOutput[];
   createdAt: string;
   updatedAt: string;
@@ -262,6 +264,7 @@ export type CollaborationCommand =
   | { action: "steer-work"; id: string; expectedGeneration: number; eventId: string; text: string }
   | { action: "reply-work"; id: string; expectedGeneration: number; eventId: string; text: string }
   | { action: "open-main-chat"; agentId: string }
+  | { action: "welcome-agent"; agentId: string }
   | {
       action: "create-conversation";
       id: string;

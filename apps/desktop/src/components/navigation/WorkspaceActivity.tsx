@@ -56,6 +56,10 @@ export function WorkspaceActivity({
           ) || b.updatedAt.localeCompare(a.updatedAt),
     );
   const sharedFiles = files.filter((file) => file.origin !== "created");
+  const recentIssues = work
+    .filter((item) => item.status === "failed" && !item.awaitingUser)
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+    .slice(0, 3);
   const saved = memories.filter(
     ({ record }) =>
       record.approved &&
@@ -82,6 +86,17 @@ export function WorkspaceActivity({
     : undefined;
   return (
     <div className="workspace-activity">
+      {recentIssues.length > 0 && <section className="workspace-activity__section" aria-label="Recent issues">
+        <h3>Recent issues</h3>
+        <p className="workspace-activity__quiet">These requests couldn’t finish. Open one to review what happened.</p>
+        {recentIssues.map((item) => <div className="workspace-activity__work" key={item.id}>
+          <button type="button" className="workspace-activity__assignment" onClick={() => { onInspect(item.id); onNavigate("history"); }}>
+            <strong>{displayWorkspaceMentions(item.prompt || item.userRequest)}</strong>
+            <small>{item.agentName} · Couldn’t finish</small>
+          </button>
+          <button type="button" className="workspace-activity__action" aria-label={`Review ${item.prompt || item.userRequest}`} onClick={() => { onInspect(item.id); onNavigate("history"); }}>Review</button>
+        </div>)}
+      </section>}
       {(!latest || active.length > 0) && (
         <section className="workspace-activity__section" aria-label="Work now">
           <h3>Work now</h3>

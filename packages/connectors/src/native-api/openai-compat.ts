@@ -51,7 +51,7 @@ export function shapeOpenAiRequest(request: NativeCompletionRequest): unknown {
     model: request.model,
     messages,
     ...(request.providerId === "openai" &&
-    (request.model.startsWith("gpt-5") || request.model.startsWith("o"))
+    (/^gpt-[56](?:[.-]|$)/.test(request.model) || request.model.startsWith("o"))
       ? { max_completion_tokens: request.maxTokens }
       : { max_tokens: request.maxTokens }),
     stream: true,

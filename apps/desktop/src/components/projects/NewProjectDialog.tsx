@@ -183,7 +183,7 @@ export function NewProjectDialog({
               className="project-create__field"
               aria-label="Source folders"
             >
-              <h3>Source folders</h3>
+              <h3>Source folders <small>Optional</small></h3>
               {folders.length > 0 && (
                 <ul className="project-create__folders">
                   {folders.map((folder) => (
@@ -227,6 +227,7 @@ export function NewProjectDialog({
                   {picking ? "Adding…" : "Add"}
                 </button>
               </div>
+              <p className="project-create__hint">Import a copy of your files. Changes to the original folder won’t sync automatically.</p>
             </section>
             <label className="project-create__field">
               <span>

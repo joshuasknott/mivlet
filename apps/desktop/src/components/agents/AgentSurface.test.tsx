@@ -177,7 +177,7 @@ describe("quiet agent surface", () => {
     expect(onOpenSettings).not.toHaveBeenCalled();
     expect(screen.getByRole("menu", { name: "Account" })).toBeVisible();
     expect(screen.getByRole("menuitem", { name: "Usage" })).toBeVisible();
-    expect(screen.getByRole("menuitem", { name: "Sign out" })).toBeVisible();
+    expect(screen.getByRole("menuitem", { name: "Log out" })).toBeVisible();
     fireEvent.click(screen.getByRole("menuitem", { name: "Settings" }));
     expect(onCreateAgent).toHaveBeenCalledOnce();
     expect(onOpenMarketplace).toHaveBeenCalledOnce();

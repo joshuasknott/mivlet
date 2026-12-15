@@ -34,7 +34,7 @@ export function BuiltinPluginCard({
       <span className="plugin-catalogue-connector-row__copy">
         <strong>{entry.name}</strong>
         <span>{entry.description}</span>
-        <small>{unavailable ? "Unavailable" : enabled ? "Enabled" : "Disabled"}</small>
+        <small>{unavailable ? "Unavailable on this device" : enabled ? "Enabled" : "Set up to enable"}</small>
       </span>
       <span
         className={`plugin-catalogue-connector-row__action${enabled ? " plugin-catalogue-connector-row__action--enabled" : ""}`}

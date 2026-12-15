@@ -77,6 +77,12 @@ describe("conversation pane projections", () => {
     });
   });
 
+  it("shows a welcome failure without inventing a user message", () => {
+    const [turn] = pendingConversationTurns([work({ origin: "agent-welcome", reason: "Reconnect your provider" })]);
+    expect(turn?.prompt).toBeUndefined();
+    expect(turn?.parts).toEqual([expect.objectContaining({ kind: "notice", error: true, content: "Reconnect your provider" })]);
+  });
+
   it("prefers persisted run authors and overlays current work authors", () => {
     const agentById = new Map<string, MivletAgentProfile>([
       ["agent-1", { ...fallback, id: "agent-1", name: "Current name" }],

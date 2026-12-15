@@ -147,7 +147,7 @@ export function pendingConversationTurns(
     .filter((item) => !item.parentId && !item.runIds.length)
     .map((item) => ({
       id: item.id,
-      prompt: item.userRequest || item.prompt,
+      prompt: item.origin === "agent-welcome" ? undefined : item.userRequest || item.prompt,
       startedAt: item.createdAt,
       endedAt: item.updatedAt,
       parts:

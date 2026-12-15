@@ -1,6 +1,5 @@
 import { ArrowClockwise } from "@phosphor-icons/react/dist/csr/ArrowClockwise";
 import { Spinner } from "@phosphor-icons/react/dist/csr/Spinner";
-import { UserCircle } from "@phosphor-icons/react/dist/csr/UserCircle";
 import { lazy, Suspense, useState } from "react";
 import type { VoiceCapability } from "@mivlet/protocol";
 import type { SettingsRuntime } from "../settings/settings-runtime";
@@ -60,7 +59,7 @@ export function SettingsPage({
 
   return (
     <section className={`settings-page${activeTab === "providers" ? " settings-page--providers" : ""}`} aria-labelledby={titleId}>
-      <div className="settings-page__content">
+      <div key={activeTab} className="settings-page__content">
         <div className={activeTab === "providers" ? "sr-only" : "settings-page__header"}>
           {activeTab === "providers" ? <span id={titleId}>Providers</span> : <h1 id={titleId}>
             {tabs.find((tab) => tab.id === activeTab)?.label ?? "Settings"}
@@ -118,15 +117,8 @@ function GeneralSettings({
     runtime.identityStatus.enabled && runtime.accountWorkspaceStatus.configured;
 
   return (
-    <div className="settings-stack">
+    <div className="settings-stack settings-general">
       <p className="settings-intro">Make Mivlet feel like yours.</p>
-      <section className="settings-group" aria-labelledby="account-workspace-heading">
-        <h2 id="account-workspace-heading">Account and workspace</h2>
-        <div className="settings-group__surface">
-          {accountConfigured ? <ConfiguredAccountSettings runtime={runtime} onStatus={onStatus} /> : null}
-          <div className="settings-preference-row"><span><strong>Local workspace</strong><small>Saved on this computer.</small></span><span>{workspaceName}</span></div>
-        </div>
-      </section>
       <section className="settings-group" aria-labelledby="preferences-heading">
         <h2 id="preferences-heading">Preferences</h2>
         <div className="settings-group__surface">
@@ -134,8 +126,15 @@ function GeneralSettings({
           <ApprovalsSettingsView runtime={runtime} onStatus={onStatus} />
         </div>
       </section>
-      <section className="settings-group" aria-labelledby="external-assistants-heading"><h2 id="external-assistants-heading">External assistants</h2><details className="settings-disclosure" onToggle={(event) => setExternalOpen(event.currentTarget.open)}><summary>Manage MCP server and client access</summary>{externalOpen && <Suspense fallback={<p role="status">Loading phone and client access…</p>}><McpServerSettings workspaceId={runtime.accountWorkspaceStatus.activeWorkspace.localWorkspaceId} agents={runtime.agents} /></Suspense>}</details></section>
       <section className="settings-group" aria-labelledby="general-voice-heading"><h2 id="general-voice-heading">Voice input</h2><div className="settings-group__surface"><DictationPrivacySettings runtime={runtime} capability={dictationCapability} onStatus={onStatus} /></div></section>
+      <section className="settings-group" aria-labelledby="account-workspace-heading">
+        <h2 id="account-workspace-heading">Account and workspace</h2>
+        <div className="settings-group__surface">
+          {accountConfigured ? <ConfiguredAccountSettings runtime={runtime} onStatus={onStatus} /> : null}
+          <div className="settings-preference-row"><span><strong>Local workspace</strong><small>Saved on this computer.</small></span><span>{workspaceName}</span></div>
+        </div>
+      </section>
+      <section className="settings-group" aria-labelledby="external-assistants-heading"><h2 id="external-assistants-heading">External assistants</h2><details className="settings-disclosure" onToggle={(event) => setExternalOpen(event.currentTarget.open)}><summary>Manage MCP server and client access</summary>{externalOpen && <Suspense fallback={<p role="status">Loading phone and client access…</p>}><McpServerSettings workspaceId={runtime.accountWorkspaceStatus.activeWorkspace.localWorkspaceId} agents={runtime.agents} /></Suspense>}</details></section>
       <BackgroundExecutionSettings />
     </div>
   );
@@ -169,71 +168,39 @@ function ConfiguredAccountSettings({
   };
 
   return (
-    <div className="settings-page__body">
-      <article className="profile-clean-card settings-open-section">
-        <div className="profile-clean-card__content">
-          <section className="profile-section" aria-labelledby="mivlet-account-title">
-            <div className="profile-section__heading">
-              <span className="settings-panel__icon" aria-hidden="true">
-                <UserCircle size={19} />
-              </span>
-              <span>
-                <strong id="mivlet-account-title">Mivlet account</strong>
-                <small>{runtime.identityStatus.message}</small>
-              </span>
-            </div>
-            <p>
-              {authentication
-                ? display?.email ?? display?.displayName ?? "Signed in"
-                : "Sign in to use Mivlet on this device."}
-            </p>
-            <div className="profile-action-row">
-              {!authentication && !needsRecovery ? (
-                <button
-                  type="button"
-                  className="button button-primary"
-                  disabled={busy}
-                  onClick={() => void act(runtime.signInIdentity, "Sign-in opened in your browser.")}
-                >
-                  {busy ? <Spinner size={14} /> : null}
-                  Sign in
-                </button>
-              ) : null}
-              {needsRecovery ? (
-                <button
-                  type="button"
-                  className="button button-primary"
-                  disabled={busy}
-                  onClick={() => void act(runtime.recoverIdentity, "Account recovery opened in your browser.")}
-                >
-                  {busy ? <Spinner size={14} /> : null}
-                  Recover
-                </button>
-              ) : null}
-              <button
-                type="button"
-                className="button button-secondary"
-                disabled={busy}
-                onClick={() => void act(runtime.refreshIdentity, "Account status refreshed.")}
-              >
-                <ArrowClockwise size={14} />
-                Refresh
-              </button>
-              {authentication ? (
-                <button
-                  type="button"
-                  className="button button-secondary"
-                  disabled={busy}
-                  onClick={() => void act(runtime.signOutIdentity, "Signed out of Mivlet.")}
-                >
-                  Sign out
-                </button>
-              ) : null}
-            </div>
-          </section>
-        </div>
-      </article>
-    </div>
+    <section className="settings-preference-row settings-account" aria-labelledby="mivlet-account-title">
+      <div>
+        <strong id="mivlet-account-title">Mivlet account</strong>
+        <small>{runtime.identityStatus.message}</small>
+        <small>{authentication
+          ? display?.email ?? display?.displayName ?? "Signed in"
+          : "Sign in to use Mivlet on this device."}</small>
+      </div>
+      <div className="profile-action-row">
+        {!authentication && !needsRecovery ? (
+          <button type="button" className="button button-primary" disabled={busy}
+            onClick={() => void act(runtime.signInIdentity, "Sign-in opened in your browser.")}>
+            {busy ? <Spinner size={14} /> : null}Sign in
+          </button>
+        ) : null}
+        {needsRecovery ? (
+          <button type="button" className="button button-primary" disabled={busy}
+            onClick={() => void act(runtime.recoverIdentity, "Account recovery opened in your browser.")}>
+            {busy ? <Spinner size={14} /> : null}Recover
+          </button>
+        ) : null}
+        <button type="button" className="button button-secondary" disabled={busy}
+          onClick={() => void act(runtime.refreshIdentity, "Account status refreshed.")}>
+          <ArrowClockwise size={14} />Refresh
+        </button>
+        {authentication ? (
+          <button type="button" className="button button-secondary" disabled={busy}
+            onClick={() => void act(runtime.signOutIdentity, "Signed out of Mivlet.")}>
+            Sign out
+          </button>
+        ) : null}
+      </div>
+    </section>
   );
 }
 
@@ -291,8 +258,7 @@ function MemorySettingsPage({
   return (
     <div className="settings-stack">
       <p className="settings-intro">Choose what agents remember and manage the facts you have saved.</p>
-      <section className="settings-group" aria-labelledby="privacy-memory-heading">
-        <h2 id="privacy-memory-heading">Memory</h2>
+      <section className="settings-group" aria-label="Memory preferences">
         <div className="settings-group__surface"><MemorySettings runtime={runtime} onStatus={onStatus} /></div>
       </section>
     </div>
@@ -308,6 +274,8 @@ function MemorySettings({
 }) {
   const [exporting, setExporting] = useState(false);
   const [toggling, setToggling] = useState(false);
+  const records = (runtime.managedMemoryRecords ?? []).filter((record) => !record.forgottenAt);
+  const approved = records.filter((record) => record.approved && !record.disabled && record.approvalState !== "suggested").length;
 
   const exportMemory = async () => {
     setExporting(true);
@@ -356,6 +324,7 @@ function MemorySettings({
               </button>
             </div>
           </section>
+          <p className="settings-memory-summary">{records.length} saved {records.length === 1 ? "memory" : "memories"} · {approved} active{runtime.memoryDisabled ? " · Memory is paused" : ""}</p>
           <details className="settings-disclosure"><summary>Manage saved memories</summary><MemoryRecords runtime={runtime} /></details>
         </div>
       </article>

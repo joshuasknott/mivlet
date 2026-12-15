@@ -138,6 +138,16 @@ export function useShellRuntime(
       initialState.agents?.[0]?.id ??
       "chief-of-staff",
   );
+  const [agentWelcome, setAgentWelcome] = useState<{
+    agentId: string;
+    generation: number;
+  } | null>(null);
+  const pendingAgentWelcomeId = agentWelcome?.generation === workspaceScopeGeneration
+    ? agentWelcome.agentId : null;
+  const acknowledgeAgentWelcome = useCallback((agentId: string) => {
+    setAgentWelcome((current) => current?.agentId === agentId
+      && current.generation === workspaceScopeGeneration ? null : current);
+  }, [workspaceScopeGeneration]);
   const [agentRevision, setAgentRevision] = useState(initialState.agentRevision ?? 0);
   const [pinnedSourceIds, setPinnedSourceIds] = useState<string[]>(
     initialState.pinnedSourceIds,
@@ -798,6 +808,7 @@ export function useShellRuntime(
       }
       setAgents(nextShellState.agents ?? []);
       setActiveAgentId(original.id);
+      setAgentWelcome({ agentId: original.id, generation: workspaceScopeGeneration });
       setOnboardingDismissed(true);
       setOnboardingVersion(FIRST_AGENT_ONBOARDING_VERSION);
     } finally {
@@ -822,6 +833,7 @@ export function useShellRuntime(
     };
     setAgents((current) => [...current, created]);
     setActiveAgentId(id);
+    setAgentWelcome({ agentId: id, generation: workspaceScopeGeneration });
     setActiveItem(id);
     selectModel(created.modelId);
     return created;
@@ -877,6 +889,8 @@ export function useShellRuntime(
     agents,
     activeAgentId,
     firstAgentSetupRequired,
+    pendingAgentWelcomeId,
+    acknowledgeAgentWelcome,
     completeFirstAgentSetup,
     createAgent,
     updateAgent,

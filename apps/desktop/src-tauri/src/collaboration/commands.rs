@@ -234,6 +234,7 @@ pub(super) fn apply(ctx: &Context<'_>, command: Command) -> Result<()> {
         Command::OpenMainChat { agent_id } => {
             chats::open_main(ctx, &agent_id)?;
         }
+        Command::WelcomeAgent { agent_id } => work::welcome(ctx, &agent_id)?,
         Command::CreateConversation {
             id,
             title,
@@ -600,6 +601,7 @@ pub(super) fn apply(ctx: &Context<'_>, command: Command) -> Result<()> {
                 item.permission_mode = current_permission.into();
             }
             item.model_option_id = agent.model_id.clone();
+            item.resolved_model_option_id = None;
             // An explicit, reconciled continuation is ordinary user Work. The
             // completed occurrence must never grant a fresh automation claim.
             item.schedule = None;

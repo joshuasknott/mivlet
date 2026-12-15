@@ -31,8 +31,10 @@ export function SearchResults({
       {results.map((result, index) => {
         const agent = result.objectKind === "agent"
           ? agents.find(item => item.id === result.reference.id) : undefined;
-        const snippet = result.objectKind === "agent" ? result.snippet
-          : `${describeSearchContext(result)}${result.snippet ? ` · ${result.snippet}` : ""}`;
+        const context = describeSearchContext(result);
+        const excerpt = result.snippet.trim();
+        const showExcerpt = excerpt && excerpt !== result.title.trim() && !context.split(" · ").includes(excerpt);
+        const snippet = `${context}${showExcerpt ? ` · ${excerpt}` : ""}`;
         return (
           <li key={searchResultKey(result)} role="presentation">
             <button type="button" id={`workspace-search-result-${index}`} role="option"

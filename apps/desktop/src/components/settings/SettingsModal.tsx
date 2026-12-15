@@ -3,7 +3,8 @@ import { useRef, type ReactNode } from "react";
 import { X } from "@phosphor-icons/react/dist/csr/X";
 import { Gear } from "@phosphor-icons/react/dist/csr/Gear";
 import { PlugsConnected } from "@phosphor-icons/react/dist/csr/PlugsConnected";
-import { ShieldCheck } from "@phosphor-icons/react/dist/csr/ShieldCheck";
+import { Gauge } from "@phosphor-icons/react/dist/csr/Gauge";
+import { BookOpen } from "@phosphor-icons/react/dist/csr/BookOpen";
 import { useModalFocusTrap } from "../../hooks/useModalFocusTrap";
 import { tabs, type SettingsTab } from "../pages/settings-tabs";
 
@@ -24,12 +25,12 @@ export function SettingsModal({ activeTab, onSelectTab, onClose, children }: {
           {tabs.map((tab) => <button key={tab.id} ref={tab.id === activeTab ? activeTabRef : undefined} type="button"
             className={`settings-modal__tab${activeTab === tab.id ? " settings-modal__tab--active" : ""}`}
             aria-current={activeTab === tab.id ? "page" : undefined} onClick={() => onSelectTab(tab.id)}>
-            {tab.id === "general" ? <Gear size={18} aria-hidden="true" /> : tab.id === "providers" ? <PlugsConnected size={18} aria-hidden="true" /> : tab.id === "models" ? <Stack size={18} aria-hidden="true" /> : <ShieldCheck size={18} aria-hidden="true" />}
+            {tab.id === "general" ? <Gear size={18} aria-hidden="true" /> : tab.id === "providers" ? <PlugsConnected size={18} aria-hidden="true" /> : tab.id === "models" ? <Stack size={18} aria-hidden="true" /> : tab.id === "usage" ? <Gauge size={18} aria-hidden="true" /> : <BookOpen size={18} aria-hidden="true" />}
             {tab.label}</button>)}
         </nav>
       </aside>
+      <button type="button" className="settings-modal__close" aria-label="Close settings" onClick={onClose}><X size={18} aria-hidden="true" /></button>
       <div className="settings-modal__content">
-        <button type="button" className="settings-modal__close" aria-label="Close settings" onClick={onClose}><X size={18} /></button>
         {children}
       </div>
     </section>

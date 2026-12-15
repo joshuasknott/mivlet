@@ -28,7 +28,7 @@ it("keeps correlated deferred cloud/repository fragments in common-accounted coh
   expect(commonRouteChunk("/mivlet/apps/desktop/src/hooks/useWorkspaceLocalFiles.ts")).toBe("workspace-tools");
   // Do not move the eager shell, native shared runtime, unrelated route or
   // existing separately-accounted conversation/history feature into the group.
-  for (const path of ["shell/WorkspaceContextPanel.tsx", "components/pages/SettingsPage.tsx", "runtime/domains/local-computer.ts", "runtime/domains/command-jobs.ts", "runtime/domains/repository-checkpoints.ts", "runtime/bridge.ts", "shell/WorkspaceHistory.tsx"])
+  for (const path of ["shell/WorkspaceContextPanel.tsx", "components/pages/SettingsPage.tsx", "runtime/domains/local-computer.ts", "runtime/bridge.ts", "shell/WorkspaceHistory.tsx"])
     expect(commonRouteChunk(`/mivlet/apps/desktop/src/${path}`)).toBeUndefined();
 });
 
@@ -37,11 +37,15 @@ it("groups deferred workspace editors without pulling them into onboarding or co
     expect(commonRouteChunk(`/mivlet/apps/desktop/src/components/${path}.tsx`)).toBe("workspace-tools");
   for (const path of ["agents/AgentAppearancePicker", "agents/AgentColourPicker", "pages/FirstAgentOnboardingPage"])
     expect(commonRouteChunk(`/mivlet/apps/desktop/src/components/${path}.tsx`)).toBe("FirstAgentOnboardingPage");
-  for (const path of ["ModelPicker", "pages/OnboardingPage"])
+  for (const path of ["pages/OnboardingPage"])
     expect(commonRouteChunk(`/mivlet/apps/desktop/src/components/${path}.tsx`)).toBeUndefined();
   for (const path of ["components/agents/agent-appearance.css", "styles/routes/first-agent-onboarding.css"])
     expect(commonRouteChunk(`/mivlet/apps/desktop/src/${path}`)).toBe("FirstAgentOnboardingPage");
   expect(commonRouteChunk("/mivlet/apps/desktop/src/styles/agent-settings.css")).toBeUndefined();
+  for (const path of ["components/ModelPicker.tsx", "components/projects/new-project-dialog.css", "lib/connect-remote-connector.ts"])
+    expect(commonRouteChunk(`/mivlet/apps/desktop/src/${path}`)).toBe("workspace-tools");
+  for (const path of ["runtime/domains/command-jobs.ts", "runtime/domains/repository-checkpoints.ts"])
+    expect(commonRouteChunk(`/mivlet/apps/desktop/src/${path}`)).toBe("ExecutionWorker");
 });
 
 it("groups optional inspection views while preserving execution and feature boundaries", () => {
@@ -49,7 +53,8 @@ it("groups optional inspection views while preserving execution and feature boun
     expect(commonRouteChunk(`/mivlet/apps/desktop/src/${path}`)).toBe("workspace-tools");
   for (const path of ["shell/ExecutionWorker.tsx", "hooks/useHostedComputer.ts", "hooks/useHostedBrowserController.ts", "lib/hosted-computer-scope.ts", "runtime/domains/hosted-computer.ts", "lib/execution-attachments.ts", "lib/conversation-presentation.ts", "lib/connector-chat.ts", "lib/mcp-app-descriptor.ts", "lib/workspace-management-output.ts", "lib/connector-execution.ts"])
     expect(commonRouteChunk(`/mivlet/apps/desktop/src/${path}`)).toBe("ExecutionWorker");
-  for (const path of ["shell/WorkspaceHistory.tsx", "components/conversation/ArtifactPreview.tsx", "components/CopyButton.tsx", "components/search/SearchFileDialog.tsx", "components/conversation/SideChatContextNotice.tsx"])
+  expect(commonRouteChunk("/mivlet/apps/desktop/src/components/conversation/SideChatContextNotice.tsx")).toBe("workspace-tools");
+  for (const path of ["shell/WorkspaceHistory.tsx", "components/conversation/ArtifactPreview.tsx", "components/CopyButton.tsx", "components/search/SearchFileDialog.tsx"])
     expect(commonRouteChunk(`/mivlet/apps/desktop/src/${path}`)).toBeUndefined();
 });
 

@@ -111,6 +111,7 @@ export function ConversationFeed(props: Props) {
     callbackScope,
   );
   const onDraftResponse = useTurnCallback(props.onDraftResponse, callbackScope);
+  const onReviewModel = useTurnCallback(props.onReviewModel, callbackScope);
   const onAskSideChat = useTurnCallback(props.onAskSideChat, callbackScope);
   const onDraftPreview = useTurnCallback(props.onDraftPreview, callbackScope);
   const onSaveMemory = useTurnCallback(props.onSaveMemory, callbackScope);
@@ -317,6 +318,7 @@ export function ConversationFeed(props: Props) {
             isMcpRunCurrent={isMcpRunCurrent}
             onOpenConnector={onOpenConnector}
             onDraftResponse={onDraftResponse}
+            onReviewModel={onReviewModel}
             onAskSideChat={onAskSideChat}
             onDraftPreview={onDraftPreview}
             onSaveMemory={onSaveMemory}

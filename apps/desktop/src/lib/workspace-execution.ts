@@ -406,7 +406,7 @@ export class WorkspaceExecution {
       )
         continue;
       const profile = profiles.find((profile) => profile.id === work.agentId);
-      const model = resolveProviderModelOption(models, work.modelOptionId);
+      const model = resolveProviderModelOption(models, work.resolvedModelOptionId ?? work.modelOptionId);
       const provider = providers.find(
         (provider) =>
           provider.id === model?.providerId &&
@@ -436,7 +436,7 @@ export class WorkspaceExecution {
         sessions.filter((session) => session.model.providerId === provider.id)
           .length +
           external.filter((work) =>
-            work.modelOptionId.startsWith(`${provider.id}::`),
+            (work.resolvedModelOptionId ?? work.modelOptionId).startsWith(`${provider.id}::`),
           ).length >=
         limit
       )

@@ -4,6 +4,8 @@ import { MagnifyingGlass } from "@phosphor-icons/react/dist/csr/MagnifyingGlass"
 import { Folder } from "@phosphor-icons/react/dist/csr/Folder";
 import { Plus } from "@phosphor-icons/react/dist/csr/Plus";
 import { CaretDown } from "@phosphor-icons/react/dist/csr/CaretDown";
+import { CaretRight } from "@phosphor-icons/react/dist/csr/CaretRight";
+import { Gear } from "@phosphor-icons/react/dist/csr/Gear";
 import { PluginsIcon } from "../PluginsIcon";
 import { Brand } from "../Brand";
 import { ConnectorIcon } from "../ConnectorIcon";
@@ -33,7 +35,7 @@ export function AgentSidebar({
   agents, activeAgentId, previews, profileName, connectors, marketplaceActive,
   onSelectAgent, onCreateAgent, onNewConversation, onOpenMarketplace, onOpenSettings, onOpenUsage, onSignOut,
   projects = [], selectedProjectId, onSelectProject, onCreateProject, hidden = false,
-  conversations = [], selectedConversationId, onSelectConversation, onSearch,
+  conversations = [], selectedConversationId, onSelectConversation, onSearch, onSingleView,
   preferences, onPreferencesChange, projectActivity = EMPTY_ACTIVITY, agentActivity = EMPTY_ACTIVITY,
   teams = EMPTY_TEAMS, attention = [], onOpenAttention,
 }: {
@@ -59,6 +61,7 @@ export function AgentSidebar({
   selectedConversationId?: string;
   onSelectConversation?: (id: string) => void;
   onSearch?: () => void;
+  onSingleView?: () => void;
   preferences?: SidebarPreferences;
   onPreferencesChange?: (preferences: SidebarPreferences) => void;
   projectActivity?: ReadonlyMap<string, number>;
@@ -223,7 +226,7 @@ export function AgentSidebar({
           ...(sort === "manual" && !settings.projectOrder.length ? { projectOrder: orderedProjects.map((item) => item.id) } : {}) })}
         onCreate={onCreateProject}>
         {projectEntities.filter(matches).map((entity) => row(entity, projectEntities))}
-        {!projects.length && <p className="sidebar-section__empty">No projects yet</p>}
+        {!projects.length && <button type="button" className="sidebar-section__start" onClick={onCreateProject}><Plus size={16} aria-hidden="true" />Start a project</button>}
       </SidebarSection>
       <SidebarSection title="Agents" collapsed={!search && settings.agentsCollapsed} onToggle={() => update({ agentsCollapsed: !settings.agentsCollapsed })}
         sort={settings.agentSort} onSort={(sort) => update({ agentSort: sort,
@@ -240,13 +243,16 @@ export function AgentSidebar({
       </section>}
       {search && ![...entities.values()].some(matches) && !searchRooms.length && <p className="sidebar-section__empty">No matching projects, chats or agents.</p>}
     </nav>
+    <nav className="sidebar-apps" aria-label="App">
     <button className={`agent-sidebar__connections${marketplaceActive ? " agent-sidebar__connections--active" : ""}`} type="button"
       onClick={onOpenMarketplace} aria-current={marketplaceActive ? "page" : undefined}>
       <span className="agent-sidebar__plugins-icon"><PluginsIcon size={21} /></span><span>Plugins</span>
-      {installed.length > 0 && <span className="agent-sidebar__connector-stack" aria-label={`${installed.length} installed`}>
+      <span className="sidebar-apps__trailing">{installed.length > 0 && <span className="agent-sidebar__connector-stack" aria-label={`${installed.length} installed`}>
         {installed.slice(0, 3).map((connector) => <span key={connector.id} title={connector.name}><ConnectorIcon id={connector.id} /></span>)}
-      </span>}
+      </span>}<CaretRight size={15} aria-hidden="true" /></span>
     </button>
-    <AccountMenu name={profileName} onUsage={onOpenUsage} onSettings={onOpenSettings} onSignOut={onSignOut} />
+    <button className="sidebar-apps__settings" type="button" onClick={onOpenSettings}><Gear size={21} aria-hidden="true" /><span>Settings</span><CaretRight size={15} aria-hidden="true" /></button>
+    </nav>
+    <AccountMenu name={profileName} onUsage={onOpenUsage} onSettings={onOpenSettings} onSignOut={onSignOut} onSearch={onSearch} onSingleView={onSingleView} />
   </aside>;
 }

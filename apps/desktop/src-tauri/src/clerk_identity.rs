@@ -143,10 +143,8 @@ fn account_entry_url(
         return Err(identity_error("configuration-required", "Account entry must be an HTTPS /desktop/start URL (literal loopback HTTP is allowed only in development).", false));
     }
     // The account page authenticates or explicitly reuses a browser account.
-    // Requiring login here would discard that completed authentication.
-    authorization
-        .query_pairs_mut()
-        .append_pair("prompt", "consent");
+    // Let Clerk reuse an existing grant instead of forcing consent on every
+    // retry. New grants still follow the OAuth application's consent policy.
     entry
         .query_pairs_mut()
         .append_pair(

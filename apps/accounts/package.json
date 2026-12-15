@@ -10,16 +10,18 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@clerk/react": "6.16.0",
     "@clerk/localizations": "4.17.0",
+    "@clerk/react": "6.16.0",
     "@fontsource/inter": "^5.2.8",
     "react": "^19.1.1",
     "react-dom": "^19.1.1"
   },
   "devDependencies": {
+    "@testing-library/react": "16.3.2",
     "@types/react": "^19.1.12",
     "@types/react-dom": "^19.1.9",
     "@vitejs/plugin-react": "^5.0.2",
+    "jsdom": "26.1.0",
     "typescript": "^5.9.2",
     "vite": "^7.3.7",
     "vitest": "^4.1.11"

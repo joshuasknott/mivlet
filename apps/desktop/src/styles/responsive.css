@@ -1,7 +1,5 @@
 /*
- * Responsive / mobile layouts. Extracted verbatim from styles.css — both the
- * narrow (<=980px) and phone (<=700px) breakpoints, in the same cascade
- * order as the original file.
+ * Responsive workspace and Settings layouts, ordered from wide to compact.
  */
 
 @media (max-width: 980px) {
@@ -19,6 +17,23 @@
      already left-anchored menu) can overflow the viewport's right edge. Clamp
      its width so it never clips or pushes off-screen between the phone (700px)
      and desktop layouts. */
+}
+
+@media (max-width: 850px) {
+  .settings-modal-backdrop { padding: 12px; }
+  .settings-modal {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    height: calc(100dvh - var(--window-chrome-height, 0px) - 24px);
+  }
+  .settings-modal__nav { padding: 16px 16px 8px; gap: 8px; border-right: 0; border-bottom: 1px solid var(--line); }
+  .settings-modal__tab-list { display: flex; flex-wrap: wrap; gap: 4px; overflow: visible; }
+  .settings-modal__label { padding: 0 12px 8px; }
+  .settings-modal__tab { min-height: 44px; padding: 0 10px; }
+  .settings-modal__close { top: 8px; right: 8px; }
+  .settings-modal .settings-page__content { padding: 28px 24px; }
+  .settings-group__surface { padding-inline: 14px; }
+  .settings-stack { gap: 24px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -171,35 +186,6 @@
     padding: 24px 20px 40px;
   }
 
-  .settings-modal-backdrop {
-    padding: 12px;
-  }
-
-  .settings-modal {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr);
-    height: min(720px, calc(100dvh - 24px));
-  }
-
-  .settings-modal__nav {
-    min-width: 0;
-    max-height: 116px;
-    padding: 16px 12px;
-    border-right: 0;
-    border-bottom: 1px solid var(--line);
-  }
-
-  .settings-modal__tab-list {
-    flex: 0 0 auto;
-    min-width: 0;
-    min-height: 44px;
-    grid-auto-flow: column;
-    grid-auto-columns: max-content;
-    overflow-x: auto;
-    overflow-y: hidden;
-    scrollbar-width: thin;
-  }
-
   .provider-access-list {
     padding: 0 14px;
   }
@@ -225,9 +211,7 @@
 }
 
 @media (max-width: 650px) {
-  .settings-modal__nav { max-height: none; gap: 8px; padding: 14px 12px 10px; }
-  .settings-modal__tab-list { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-columns: auto; overflow: visible; }
-  .settings-modal__tab { min-height: 40px; padding: 0 10px; }
+  .settings-modal .settings-page__content { padding: 28px 18px; }
 }
 
 @media (max-width: 700px) {

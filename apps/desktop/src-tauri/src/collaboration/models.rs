@@ -217,6 +217,9 @@ pub struct Work {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub current_run_id: Option<String>,
     pub model_option_id: String,
+    /// Concrete route pinned at the first bind; the saved selection may be Automatic.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resolved_model_option_id: Option<String>,
     pub outputs: Vec<Output>,
     pub created_at: String,
     pub updated_at: String,
@@ -515,6 +518,9 @@ pub enum Command {
         text: String,
     },
     OpenMainChat {
+        agent_id: String,
+    },
+    WelcomeAgent {
         agent_id: String,
     },
     CreateConversation {

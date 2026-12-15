@@ -37,6 +37,38 @@ fn attachments_for_child(attachments: &[WorkAttachment]) -> Vec<WorkAttachment> 
         .collect()
 }
 
+/// Agent creation opens one durable main Chat and admits a single text welcome.
+/// Repeated UI handoffs and later visits never replay it or prepend it to history.
+pub(super) fn welcome(ctx: &Context<'_>, agent_id: &str) -> Result<()> {
+    let room = chats::open_main(ctx, agent_id)?;
+    let existing = ctx.all_work()?;
+    if existing.iter().any(|item| item.conversation_id == room.id)
+        || !message::list(ctx.conn, ctx.store, &ctx.scope.data, &room.id)?.is_empty()
+    {
+        return Ok(());
+    }
+    if existing.len() >= 2048 {
+        return Err(invalid(
+            "Archive or delete old conversations before starting more work.",
+        ));
+    }
+    let mut item = new_work(
+        ctx,
+        format!("welcome-{}", room.id),
+        &room,
+        agent_id.into(),
+        "Send your first welcome message.".into(),
+        String::new(),
+        Some("agent-welcome"),
+        None,
+        false,
+    )?;
+    item.permission_mode = "read-only".into();
+    item.max_turns = 1;
+    item.max_tokens = 8_000;
+    ctx.work(&item)
+}
+
 pub(super) fn start(
     ctx: &Context<'_>,
     key: String,
@@ -423,6 +455,7 @@ fn new_work_with_parent(
         run_ids: vec![],
         current_run_id: None,
         model_option_id: agent.model_id.clone(),
+        resolved_model_option_id: None,
         outputs: vec![],
         created_at: ctx.time.into(),
         updated_at: ctx.time.into(),
@@ -614,11 +647,22 @@ pub(super) fn bind(
         ));
     }
     let model_route = format!("{}::{}", attempt.provider_id, attempt.model);
-    if item.model_option_id != model_route && item.model_option_id != attempt.model {
+    if (!item.model_option_id.is_empty()
+        && item.model_option_id != model_route
+        && item.model_option_id != attempt.model)
+        || item
+            .resolved_model_option_id
+            .as_ref()
+            .is_some_and(|resolved| resolved != &model_route)
+    {
         return Err(invalid(
             "The queued provider/model differs from this agent's saved selection.",
         ));
     }
+    // Automatic resolves once, from this exact scoped queued attempt. Keep the
+    // original selection for profile freshness and pin all later turns to the
+    // concrete route, including when a legacy model id omitted its provider.
+    item.resolved_model_option_id = Some(model_route);
     item.status = WorkStatus::Running;
     item.reason = None;
     item.current_run_id = Some(run.into());

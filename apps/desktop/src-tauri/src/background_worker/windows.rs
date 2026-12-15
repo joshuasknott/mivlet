@@ -66,6 +66,10 @@ pub(crate) fn owner_alive(root: &Path) -> bool {
     matches!(lock(root), Err(error) if error.raw_os_error() == Some(ERROR_SHARING_VIOLATION as i32))
 }
 
+pub(crate) fn status_ready(root: &Path) -> bool {
+    owner_alive(root) && ready(root)
+}
+
 impl Owner {
     pub(crate) fn acquire(root: &Path) -> Result<Self, String> {
         let file = lock(root)
@@ -334,11 +338,9 @@ pub(super) async fn write_frame<S: AsyncWriteExt + Unpin, T: Serialize>(
 
 pub(crate) async fn request(action: Action) -> Result<Status, String> {
     let root = crate::account_session::root()?;
-    let mut pipe = ClientOptions::new()
-        .open(pipe_name(root))
-        .map_err(|_| "The background worker is not connected.")?;
-    let _peer = peer(pipe.as_raw_handle() as HANDLE, false)?;
     tokio::time::timeout(TIMEOUT, async {
+        let mut pipe = connect(&pipe_name(root)).await?;
+        let _peer = peer(pipe.as_raw_handle() as HANDLE, false)?;
         write(
             &mut pipe,
             &Request {
@@ -356,6 +358,20 @@ pub(crate) async fn request(action: Action) -> Result<Status, String> {
     })
     .await
     .map_err(|_| "The background worker did not respond in time.".to_string())?
+}
+
+async fn connect(name: &str) -> Result<tokio::net::windows::named_pipe::NamedPipeClient, String> {
+    loop {
+        match ClientOptions::new().open(name) {
+            Ok(pipe) => return Ok(pipe),
+            Err(error) if error.raw_os_error() == Some(ERROR_PIPE_BUSY as i32) => {
+                // Only wait before sending a request. Never retry a frame or
+                // replay a decision after an uncertain write/read outcome.
+                tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+            }
+            Err(_) => return Err("The background worker is not connected.".into()),
+        }
+    }
 }
 
 pub(crate) async fn serve(_app: tauri::AppHandle, pipe: NamedPipeServer) {
@@ -463,9 +479,49 @@ mod tests {
         assert!(!owner_alive(root.path()));
         let held = lock(root.path()).unwrap();
         assert!(owner_alive(root.path()));
+        // Recovery/maintenance holds the ownership fence too. It must not
+        // send a status request to a nonexistent worker during sign-in.
+        assert!(!status_ready(root.path()));
+        let ready = ready_lock(root.path()).unwrap();
+        assert!(status_ready(root.path()));
+        drop(ready);
+        assert!(!status_ready(root.path()));
         assert!(lock(root.path()).is_err());
         drop(held);
         assert!(!owner_alive(root.path()));
+    }
+    #[tokio::test]
+    async fn busy_status_pipe_waits_for_the_previous_client_before_sending() {
+        let root = tempfile::tempdir().unwrap();
+        let mut server = server(root.path()).unwrap();
+        let name = pipe_name(root.path());
+        let first = connect(&name).await.unwrap();
+        server.connect().await.unwrap();
+        let mut second = Box::pin(connect(&name));
+        assert!(
+            tokio::time::timeout(std::time::Duration::from_millis(60), &mut second)
+                .await
+                .is_err()
+        );
+        drop(first);
+        server.disconnect().unwrap();
+        let mut second = tokio::time::timeout(TIMEOUT, second)
+            .await
+            .unwrap()
+            .unwrap();
+        server.connect().await.unwrap();
+        let _peer = peer(second.as_raw_handle() as HANDLE, false).unwrap();
+        second.write_u32_le(42).await.unwrap();
+        assert_eq!(server.read_u32_le().await.unwrap(), 42);
+    }
+
+    #[tokio::test]
+    async fn absent_status_pipe_is_not_treated_as_a_busy_worker() {
+        let root = tempfile::tempdir().unwrap();
+        assert_eq!(
+            connect(&pipe_name(root.path())).await.unwrap_err(),
+            "The background worker is not connected."
+        );
     }
     #[tokio::test]
     async fn pipe_authenticates_native_peers_and_rejects_oversize_before_allocation() {

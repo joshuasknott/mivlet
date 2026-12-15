@@ -31,6 +31,14 @@ validated authorization in tab-scoped storage for at most five minutes, without
 extending its lifetime on reload. Tokens are still exchanged
 and validated by the native process, not by this page.
 
+Entry, form switching and `/complete` use the account site's client router, so
+Clerk stays loaded through these steps. The final handoff uses Clerk's
+`redirectWithAuth` to preserve the development browser session. Native PKCE
+parameters stay unchanged; browser authentication tokens are never persisted in
+the desktop continuation. The custom entry does not force `prompt=consent`:
+Clerk applies the OAuth application's consent policy to new grants and can reuse
+an existing grant. The direct Account Portal fallback still requests consent.
+
 ## Connecting the account site
 
 Build and host `dist` with SPA fallback to `index.html`, HTTPS, no analytics on

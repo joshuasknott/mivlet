@@ -46,7 +46,6 @@ export function WorkspaceDialogs({
   setConversationDialog,
   agentEditor,
   setAgentEditor,
-  setCreatedAgentId,
   settings,
   setSettings,
   settingsTab,
@@ -74,7 +73,6 @@ export function WorkspaceDialogs({
   setConversationDialog: (value: ConversationDialogTarget | null) => void;
   agentEditor: { id?: string } | null;
   setAgentEditor: (value: { id?: string } | null) => void;
-  setCreatedAgentId: (id: string | null) => void;
   settings: boolean;
   setSettings: (open: boolean) => void;
   settingsTab: SettingsTab;
@@ -249,7 +247,7 @@ export function WorkspaceDialogs({
             onClose={() => setAgentEditor(null)}
             onSave={(draft) => {
               if (agentEditor.id) runtime.updateAgent(agentEditor.id, draft);
-              else setCreatedAgentId(runtime.createAgent(draft).id);
+              else runtime.createAgent(draft);
               setAgentEditor(null);
             }}
             onDelete={() => {

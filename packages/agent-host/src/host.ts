@@ -36,7 +36,7 @@ function providerRequestBody(
   }
   const shaped = { ...body } as Record<string, unknown>;
   const usesCompletionTokens = providerId === "openai"
-    && (model.startsWith("gpt-5") || model.startsWith("o"));
+    && (/^gpt-[56](?:[.-]|$)/.test(model) || model.startsWith("o"));
   if (usesCompletionTokens) {
     shaped.max_completion_tokens = maxTokens;
     delete shaped.max_tokens;

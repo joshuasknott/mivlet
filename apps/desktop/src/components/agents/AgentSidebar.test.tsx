@@ -16,6 +16,18 @@ const rows = (label: string) => [...screen.getByRole("region", { name: label }).
   .map((node) => node.getAttribute("data-sidebar-entity"));
 
 describe("inline workspace navigation", () => {
+  it("opens Settings and Plugins directly from the visible app navigation", () => {
+    const onOpenSettings = vi.fn();
+    const onOpenMarketplace = vi.fn();
+    render(<AgentSidebar {...props} onOpenSettings={onOpenSettings} onOpenMarketplace={onOpenMarketplace} />);
+    const destinations = screen.getByRole("navigation", { name: "App" });
+    fireEvent.click(within(destinations).getByRole("button", { name: "Settings" }));
+    fireEvent.click(within(destinations).getByRole("button", { name: "Plugins" }));
+    expect(onOpenSettings).toHaveBeenCalledOnce();
+    expect(onOpenMarketplace).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("menu", { name: "Account" })).toBeNull();
+  });
+
   it("keeps 40 projects and 20 agents inline, with stable mixed pins and activity ordering", () => {
     render(<AgentSidebar {...props} preferences={{ ...DEFAULT_SIDEBAR_PREFERENCES, pinned: [{ kind: "project", id: projects[0].id }, { kind: "agent", id: agents[0].id }] }}
       projectActivity={new Map([[projects[39].id, 100], [projects[0].id, 200]])} agentActivity={new Map([[agents[19].id, 100]])} />);
@@ -97,9 +109,11 @@ describe("inline workspace navigation", () => {
     expect(onSearch).toHaveBeenCalledOnce();
   });
 
-  it("keeps the empty Projects state concise and leaves creation in the section action", () => {
-    render(<AgentSidebar {...props} projects={[]} />);
-    expect(screen.getByText("No projects yet")).toBeVisible();
+  it("offers project creation directly from the concise empty state", () => {
+    const onCreateProject = vi.fn();
+    render(<AgentSidebar {...props} onCreateProject={onCreateProject} projects={[]} />);
+    fireEvent.click(screen.getByRole("button", { name: "Start a project" }));
+    expect(onCreateProject).toHaveBeenCalledOnce();
     expect(screen.queryByText("Keep related chats together.")).toBeNull();
     expect(screen.queryByRole("button", { name: "Projects" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Organize projects" })).toBeNull();

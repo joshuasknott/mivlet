@@ -75,4 +75,5 @@ export interface ConversationFeedProps {
     sessionId: string;
   }) => Promise<void>;
   onOpenWorkspaceFiles?: (agentId: string) => void;
+  onReviewModel?: (agentId: string) => void;
 }

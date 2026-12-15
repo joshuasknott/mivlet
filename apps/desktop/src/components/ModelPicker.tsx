@@ -11,7 +11,7 @@ import { ProviderIcon } from "./ProviderIcon";
 
 const EFFORT_LABELS: Record<string, string> = {
   none: "None", minimal: "Minimal", low: "Low", medium: "Medium",
-  high: "High", xhigh: "Extra High", max: "Max", ultra: "Ultra"
+  high: "High", xhigh: "Extra High", max: "Max", ultra: "Ultra", persistent: "Persistent"
 };
 const effortLabel = (value: string) => EFFORT_LABELS[value] ?? value;
 
@@ -137,7 +137,7 @@ export function ModelPicker({ models, selectedId, label, effort, onSelect, onSel
       window.removeEventListener("resize", place);
       window.removeEventListener("scroll", place, true);
     };
-  }, [open, showEffort]);
+  }, [open, showEffort, label, currentEffort, fastMode]);
   useEffect(() => {
     if (!open) return;
     const dismiss = (event: PointerEvent) => {
@@ -182,26 +182,32 @@ export function ModelPicker({ models, selectedId, label, effort, onSelect, onSel
     {open ? <div ref={panel} id={panelId} className={`composer-menu model-picker${showEffort ? " model-picker--effort" : ""}${providers.length <= 1 ? " model-picker--single-provider" : ""}`} role="dialog" aria-label="Model and reasoning">
       {showEffort ? <div className="model-picker__effort-view">
         <div className="model-picker__summary">
-          {showFastMode ? <button type="button" className="model-picker__icon model-picker__fast" aria-label="Fast mode"
-            aria-description="Faster responses at higher usage. Keeps your selected reasoning effort."
-            aria-pressed={fastMode} title={fastMode && !fastAvailable ? "Fast mode is unavailable. Turn it off to continue."
-              : `Fast mode ${fastMode ? "on" : "off"} · Faster responses, higher usage`}
-            onClick={() => onFastModeChange?.(!fastMode)}><Lightning size={17} weight={fastMode ? "fill" : "regular"} aria-hidden="true" /></button>
-            : <span className="model-picker__icon-space" aria-hidden="true" />}
           <button type="button" className="model-picker__model-link" aria-label="Change model" onClick={() => setView("models")}>
-            <strong>{currentEffort ? effortLabel(currentEffort) : fastMode ? "Fast" : "Standard"}</strong>
-            <span title={`${selected?.providerLabel ?? ""} · ${label}`}>{label}<CaretRight size={11} aria-hidden="true" /></span>
+            <strong>{label}</strong>
+            <span>Change model<CaretRight size={12} aria-hidden="true" /></span>
           </button>
           <button type="button" className="model-picker__icon" aria-label="Reset model options" title="Use default effort and standard speed"
             disabled={!effort && !fastMode} onClick={() => { onSelectEffort?.(undefined); onFastModeChange?.(false); }}>
             <ArrowCounterClockwise size={17} aria-hidden="true" /></button>
         </div>
-        {levels.length > 0 ? <div className="model-picker__slider" style={{ "--effort-progress": `${levels.length > 1 ? effortIndex / (levels.length - 1) * 100 : 0}%` } as CSSProperties}>
+        {levels.length > 0 ? <>
+          <div className="model-picker__setting-label"><span>Reasoning effort</span><strong>{currentEffort ? effortLabel(currentEffort) : "Default"}</strong></div>
+          <div className="model-picker__slider" style={{ "--effort-progress": `${levels.length > 1 ? effortIndex / (levels.length - 1) * 100 : 0}%` } as CSSProperties}>
           <input type="range" min={0} max={Math.max(0, levels.length - 1)} step={1} value={effortIndex}
             aria-label="Reasoning effort" aria-valuetext={currentEffort ? effortLabel(currentEffort) : "Default"}
             disabled={levels.length < 2} onChange={(event) => onSelectEffort?.(levels[Number(event.target.value)])} />
           <div className="model-picker__ticks" aria-hidden="true">{levels.map((level) => <i key={level} />)}</div>
-        </div> : null}
+          </div>
+          <div className="model-picker__range-labels"><span>{effortLabel(levels[0])}</span><span>{effortLabel(levels[levels.length - 1])}</span></div>
+          <p className="model-picker__hint">More reasoning can take longer.</p>
+        </> : null}
+        {showFastMode ? <button type="button" className="model-picker__fast model-picker__speed" aria-label="Fast mode"
+          aria-description="Faster responses at higher usage. Keeps your selected reasoning effort."
+          aria-pressed={fastMode} title={fastMode && !fastAvailable ? "Fast mode is unavailable. Turn it off to continue." : undefined}
+          onClick={() => onFastModeChange?.(!fastMode)}>
+          <Lightning size={17} weight={fastMode ? "fill" : "regular"} aria-hidden="true" /><span><strong>Fast mode</strong><small>Faster responses, higher usage</small></span><span>{fastMode ? "On" : "Off"}</span>
+        </button> : null}
+        {scopeLabel ? <p className="model-picker__scope">{scopeLabel}</p> : null}
       </div> : <div className="model-picker__browse">
         <div className="model-picker__toolbar">
           {levels.length > 0 ? <button type="button" aria-label="Back to reasoning" onClick={() => setView("effort")}><CaretLeft size={16} /></button> : null}

@@ -251,7 +251,7 @@ export function PluginPanel({
       <header className="plugin-catalogue-page-header">
         <div>
           <h1>Plugins</h1>
-          <p>Give your agents access to the tools you use.</p>
+          <p>Connect the tools you use. You stay in control of access.</p>
         </div>
         {workspaceId ? <button type="button" className="button button-secondary plugin-catalogue-add-custom" onClick={() => {
           setCustomServerId(undefined); setToolServerStatus(""); setToolServersOpen(true);

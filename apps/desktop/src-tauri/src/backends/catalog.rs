@@ -101,6 +101,7 @@ pub(super) const CATALOG: &[BackendCatalogEntry] = &[
         install_hint: "",
         models: &[
             ("gpt-5.2", "GPT-5.2"),
+            ("gpt-6.3-astra", "GPT-6.3 Astra"),
             ("gpt-5", "GPT-5"),
             ("gpt-4.1", "GPT-4.1"),
         ],

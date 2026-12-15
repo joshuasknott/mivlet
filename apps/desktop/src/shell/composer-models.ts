@@ -19,11 +19,11 @@ export function composerModelsFor(
   );
   if (available.length === 0) return [];
   if (providerId === "openai") {
-    const hasGpt5 = available.some((model) => model.modelId.toLowerCase().startsWith("gpt-5"));
-    if (hasGpt5) {
+    const currentGpt = /^gpt-[56](?:[.-]|$)/i;
+    if (available.some((model) => currentGpt.test(model.modelId))) {
       const preferred = available.filter((model) => {
         const id = model.modelId.toLowerCase();
-        return id.startsWith("gpt-5") || /^o[3-9]/.test(id);
+        return currentGpt.test(id) || /^o[3-9]/.test(id);
       });
       if (preferred.length > 0) return preferred;
     }
