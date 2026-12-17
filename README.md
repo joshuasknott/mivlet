@@ -5,18 +5,18 @@
   <img src="apps/desktop/public/brand/mivlet-lockup-light.png" alt="Mivlet" width="280">
 </picture>
 
-*One place for your AI agents.*
+**One place for your AI agents.**
 
-Mivlet is a provider-neutral, local-first workspace built around a quiet desktop
-conversation with named agents. Connections, files, approvals, and an agent's
-computer appear only when the work needs them.
+Give each agent a conversation, attach the files it needs and review requests for tools or computer access as they arise. The Windows desktop app keeps the workspace local and lets you choose a provider.
 
-Mivlet is local-first: conversations and workspace data are stored on the device,
-provider credentials stay in native secure storage, and the default agent computer
-runs locally. Connected providers and apps receive the context needed for their
-requests. Signed-out users authenticate with a Mivlet account. Authenticated
-users connect a supported AI provider before entering their local workspace.
-Returning users with a usable provider open chat directly; app connections are optional.
+**First session.** Sign in to a Mivlet account and connect a supported AI provider.
+Returning users with a working provider open chat directly. App connections are optional.
+
+**Where data goes.** Conversations, files and the default agent computer stay on
+your device. Credentials use native secure storage. Connected providers and apps
+receive the context they need to carry out your requests.
+
+[Maturity](#maturity) · [Requirements](#requirements) · [Development](#development) · [Verification](#verification) · [Compatibility](#compatibility)
 
 ## Maturity
 
