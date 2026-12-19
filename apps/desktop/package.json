@@ -54,7 +54,7 @@
     "@vitejs/plugin-react": "^5.0.2",
     "jsdom": "^26.1.0",
     "lightningcss": "^1.33.0",
-    "terser": "^5.51.2",
+    "terser": "^5.51.3",
     "tsx": "4.20.6",
     "typescript": "^5.9.2",
     "uglify-js": "3.19.3",
