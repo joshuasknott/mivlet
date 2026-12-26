@@ -1,3 +1,4 @@
+import { withPromiseTimeout } from "../../lib/promise-timeout";
 import type { BackendProvider, BackendVerifyResult } from "@mivlet/protocol";
 import type { ModelDiscoveryResult } from "@mivlet/connectors";
 import { enabledMivletProviders } from "../../lib/provider-availability";
@@ -12,18 +13,10 @@ import {
 const REQUEST_TIMEOUT_MS = 20_000;
 
 async function bounded<T>(request: () => Promise<T>, fallback: T): Promise<T> {
-  let timeout: ReturnType<typeof setTimeout> | undefined;
   try {
-    return await Promise.race([
-      request().catch(() => fallback),
-      new Promise<T>((resolve) => {
-        timeout = setTimeout(() => resolve(fallback), REQUEST_TIMEOUT_MS);
-      }),
-    ]);
+    return await withPromiseTimeout(request(), REQUEST_TIMEOUT_MS, "Provider request timed out.");
   } catch {
     return fallback;
-  } finally {
-    clearTimeout(timeout);
   }
 }
 
