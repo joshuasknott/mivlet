@@ -139,6 +139,63 @@ describe("useWorkspaceSearch", () => {
     expect(result.current.results[0]?.reference.id).toBe("thread-b");
   });
 
+  it("discards pending pagination even when edits return to the same text within the debounce", async () => {
+    vi.useFakeTimers();
+    const stale = deferred<SearchResponse>();
+    const fresh = deferred<SearchResponse>();
+    mocks.searchWorkspace
+      .mockResolvedValueOnce(response([makeResult("old", "Old")], "1"))
+      .mockReturnValueOnce(stale.promise)
+      .mockReturnValueOnce(fresh.promise);
+    const { result } = renderHook(() =>
+      useWorkspaceSearch({ workspaceId: "ws", debounceMs: 100 }),
+    );
+    try {
+      act(() => result.current.setQuery("aurora"));
+      await act(() => vi.advanceTimersByTimeAsync(100));
+      act(() => result.current.loadMore());
+      expect(mocks.searchWorkspace).toHaveBeenCalledTimes(2);
+      act(() => result.current.setQuery("auroras"));
+      await act(async () => stale.reject(new Error("Old page failed")));
+      act(() => result.current.setQuery("aurora"));
+      expect(result.current.results).toEqual([]);
+      expect(result.current.hasMore).toBe(false);
+      expect(result.current.error).toBe("");
+      expect(result.current.scanned).toBeNull();
+      expect(result.current.loading).toBe(true);
+      await act(() => vi.advanceTimersByTimeAsync(100));
+      expect(mocks.searchWorkspace).toHaveBeenCalledTimes(3);
+      expect(mocks.searchWorkspace.mock.calls[2][0].cursor).toBeUndefined();
+      await act(async () => fresh.resolve(response([makeResult("new", "New")])));
+      expect(result.current.results.map(row => row.reference.id)).toEqual(["new"]);
+      expect(result.current.loading).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("ignores a late page from a previous workspace with the same query", async () => {
+    const previous = deferred<SearchResponse>();
+    const current = deferred<SearchResponse>();
+    mocks.searchWorkspace
+      .mockReturnValueOnce(previous.promise)
+      .mockReturnValueOnce(current.promise);
+    const { result, rerender } = renderHook(
+      (workspaceId: string) => useWorkspaceSearch({ workspaceId, debounceMs: 0 }),
+      { initialProps: "previous" },
+    );
+    act(() => result.current.setQuery("aurora"));
+    rerender("ws");
+    expect(mocks.searchWorkspace.mock.calls[1][0].workspaceId).toBe("ws");
+    await act(async () => previous.resolve(response([makeResult("old", "Old")], "1")));
+    expect(result.current.results).toEqual([]);
+    expect(result.current.loading).toBe(true);
+    expect(result.current.hasMore).toBe(false);
+    await act(async () => current.resolve(response([makeResult("new", "New")])));
+    expect(result.current.results[0]?.reference.id).toBe("new");
+    expect(result.current.loading).toBe(false);
+  });
+
   it("forwards archive visibility and surfaces native errors", async () => {
     mocks.searchWorkspace.mockResolvedValueOnce(response([]));
     const { result, rerender } = renderHook(
