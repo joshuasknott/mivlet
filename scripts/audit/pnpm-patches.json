@@ -16,12 +16,12 @@
     },
     {
       "package": "http-cache-semantics",
-      "version": "4.2.0",
+      "version": "4.3.0",
       "advisory": null,
       "reason": "Retain conservative cache revalidation hardening after GHSA-ch52-4w7c-c8xp was withdrawn on 2026-10-28; this patch exempts no registry advisory.",
       "expiresOn": "2027-02-08",
       "sha256": {
-        "index.js": "1dc9afb94c7bbbd8c9dee5e96d5732b1a90a01c33eaa272a01c8f358ad461137"
+        "index.js": "eccb50d0be7fd44aec04a6f5d696d6f4232fb6647140a0a1145495f9cfb4111c"
       }
     }
   ]
