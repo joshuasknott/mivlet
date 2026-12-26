@@ -18,7 +18,7 @@ the gate rejects it for review rather than automatically exempting it.
 | Dependency                   | Advisory                                                                 | Local correction                                                                                                                                                                                                                                                                                                    |
 | ---------------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `braces@3.0.3`               | [Withdrawn GHSA-vfj7-8cjw-p6xm](https://github.com/advisories/GHSA-vfj7-8cjw-p6xm) | Bound brace and parenthesis nesting to 100 levels in the parser, and bound all three recursive AST walkers, including caller-provided ASTs. Excessive nesting raises a deliberate `SyntaxError`; ordinary patterns and escapes retain their behavior.                                                               |
-| `http-cache-semantics@4.2.0` | [Withdrawn GHSA-ch52-4w7c-c8xp](https://github.com/advisories/GHSA-ch52-4w7c-c8xp) | Require synchronous revalidation for non-storable, no-cache, wildcard-vary, shared proxy-revalidate and shared cookie entries without the upstream public/immutable opt-in. Client max-stale and stale-while-revalidate cannot bypass these restrictions. Ordinary fresh entries and stale opt-in remain supported. |
+| `http-cache-semantics@4.3.0` | [Withdrawn GHSA-ch52-4w7c-c8xp](https://github.com/advisories/GHSA-ch52-4w7c-c8xp) | Require synchronous revalidation for non-storable, no-cache, wildcard-vary, shared proxy-revalidate and shared cookie entries without the upstream public/immutable opt-in. Client max-stale and stale-while-revalidate cannot bypass these restrictions. Ordinary fresh entries and stale opt-in remain supported. |
 
 These patches retain conservative runtime hardening based on the upstream reports in
 [braces #70](https://github.com/micromatch/braces/issues/70) and
@@ -28,8 +28,10 @@ reject an unpatched or unexpectedly modified install.
 
 On 10 November, both advisories remained withdrawn. The latest published
 `braces` was still 3.0.3, and the 4.3.0 release of `http-cache-semantics`
-still checked only `must-revalidate` at the early revalidation gate. Keep the
-existing locked, source-verified hardening and review again in 90 days.
+still checked only `must-revalidate` at the early revalidation gate. The lockfile now uses
+4.3.0 for [GHSA-f27v-pv5m-c5g6](https://github.com/advisories/GHSA-f27v-pv5m-c5g6).
+The separate revalidation patch stays in place with an updated source hash and
+the original review deadline.
 
 The November review also updated vulnerable transitive `glob` and `minimatch`
 versions to 14.0.4 and 11.0.6 for
