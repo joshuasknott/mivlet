@@ -34,6 +34,28 @@ cannot drop the user's restrictions or reinterpret the lead's delegation as a
 new instruction to delegate again. Returning a response completes that child's
 contribution; it does not require a handoff back to the lead.
 
+## Saved computer choices
+
+This build understands the agent and Work computer metadata from draft PR #173.
+An omitted choice on an existing local record retains This PC behavior. Newly
+admitted Work records an explicit local choice. Neither form grants access.
+An Instabox machine ID and positive connection revision identify a preference
+only. Invalid records and the draft's separate invalid marker remain blocked
+after a snapshot rewrite. No agent name or device label resolves a machine.
+
+The composer checks recipients before staging. Native Work admission, attachment
+verification, continuation, background and hosted admission, and current-run
+checks reject nonlocal choices. A restored Instabox assignment cannot run even
+if its profile now uses This PC. Start a new request with a local agent.
+The local computer ID identifies a workspace and agent scope. It is derived
+from those IDs and cannot authenticate a physical host. Computer operations
+still need live native authority and the existing approval and generation checks.
+
+There is no Instabox setup, machine lifecycle, viewer, transfer or execution
+path in this build. A future implementation must independently verify the
+native account, device, exact machine and connection revision at dispatch,
+and revoke pending approvals and streams when that binding changes.
+
 ## Execution ownership
 
 Workspace agent mentions use this same execution owner and native repository.

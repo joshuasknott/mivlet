@@ -1,3 +1,4 @@
+import { usesLocalComputer } from "@mivlet/protocol";
 import { useConversationOutputRequests } from "./useConversationOutputRequests";
 import { useConversationBranches } from "./useConversationBranches";
 import { ArrowDown } from "@phosphor-icons/react/dist/csr/ArrowDown";
@@ -435,13 +436,23 @@ export function ConversationPane({
   const responder = agentById.get(
     mentions?.recipientIds[0] ?? replyTarget?.agentId ?? recipientId,
   );
+  const localRecipients = [responder?.id, ...(mentions?.recipientIds ?? [])].every(id => {
+    const profile = id && agentById.get(id);
+    return profile && usesLocalComputer(profile);
+  }) && (!replyTarget || usesLocalComputer(replyTarget));
+  const selection = useMemo(() => ({}), [localRecipients, responder?.id, replyTarget?.id,
+    replyTarget?.generation, mentions?.recipientIds.join(",")]);
   const submissionScope = useRef({
     owner,
+    selection,
+    localRecipients,
     responderId: responder?.id,
     localAgentId: displayAgent.id,
   });
   submissionScope.current = {
     owner,
+    selection,
+    localRecipients,
     responderId: responder?.id,
     localAgentId: displayAgent.id,
   };

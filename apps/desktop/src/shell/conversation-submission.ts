@@ -1,3 +1,4 @@
+import { usesLocalComputer } from "@mivlet/protocol";
 import {
   type Dispatch,
   type MutableRefObject,
@@ -26,6 +27,8 @@ type OutputRequests = ReturnType<typeof useConversationOutputRequests>;
 type Owner = ShellRuntime["accountWorkspaceStatus"]["activeContextOwner"];
 
 type SubmissionScope = {
+  selection: object;
+  localRecipients: boolean;
   owner: Owner;
   responderId: string | undefined;
   localAgentId: string;
@@ -154,6 +157,11 @@ export function createConversationSubmission({
       setError("Reattach the unavailable file or remove it before sending.");
       return;
     }
+    if (!submissionScope.current.localRecipients || !usesLocalComputer(responder) ||
+        (replyTarget && !usesLocalComputer(replyTarget))) {
+      setError("This computer selection cannot run Work here. Instabox execution is unavailable.");
+      return;
+    }
     if (!composer.beginSubmission()) return;
     submission.current = true;
     setPending(true);
@@ -162,7 +170,10 @@ export function createConversationSubmission({
       const expectedOwner = owner;
       const expectedRoomGeneration = room.generation;
       const expectedResponder = responder.id;
+      const selection = submissionScope.current.selection;
       const isCurrent = () =>
+        submissionScope.current.selection === selection &&
+        submissionScope.current.localRecipients &&
         appScope.current.active &&
         appScope.current.roomId === room.id &&
         appScope.current.generation === expectedRoomGeneration &&
@@ -170,10 +181,18 @@ export function createConversationSubmission({
           expectedOwner?.internalUserId &&
         submissionScope.current.owner?.memberId === expectedOwner?.memberId &&
         submissionScope.current.responderId === expectedResponder;
+      const checkScope = () => {
+        if (!isCurrent()) throw new Error(
+          "The conversation or account changed before this request was saved. Your draft has been kept.",
+        );
+      };
       await runtime.flushSnapshot();
+      checkScope();
       await service.refresh();
+      checkScope();
       if (mentionedBuiltinPlugins(prompt).length)
         await localComputer.prepareForTool("read-file");
+      checkScope();
       if (project) {
         const sourceIds = composer.attachments.flatMap((attachment) =>
           attachment.sourceId ? [attachment.sourceId] : [],
@@ -187,12 +206,14 @@ export function createConversationSubmission({
             ],
           });
       }
+      checkScope();
       const revisionWorkId = await stageOutputRevision({
         workspaceId: service.workspaceId,
         agentId: responder.id,
         prompt,
         replying: Boolean(replyTarget),
       });
+      checkScope();
       if (replyTarget) {
         await service.reply(replyTarget.id, replyTarget.generation, prompt);
       } else {
@@ -212,10 +233,7 @@ export function createConversationSubmission({
               isCurrent,
             )
           : { attachments: composer.attachments };
-        if (!isCurrent())
-          throw new Error(
-            "The conversation or account changed before this request was saved. Your draft has been kept.",
-          );
+        checkScope();
         await service.submit(
           room.id,
           responder.id,

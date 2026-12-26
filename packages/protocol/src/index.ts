@@ -4,6 +4,7 @@ export * from "./domains/approvals.js";
 export * from "./domains/account-cloud.js";
 export * from "./domains/agent-runtime.js";
 export * from "./domains/agent-profile.js";
+export * from "./domains/cloud-computer.js";
 export * from "./domains/connectors.js";
 export * from "./domains/connected-source-search.js";
 export * from "./domains/provider-routing.js";

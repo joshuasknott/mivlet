@@ -9,8 +9,10 @@ export function computerAuthorityCurrent(
   current: DesktopToolExecutorOptions["localComputer"],
 ): boolean {
   return Boolean(admitted?.ready && admitted.controller === "agent" && Number.isSafeInteger(admitted.generation)
+    && (admitted.generation ?? 0) > 0 && admitted.computerId?.trim()
+    && admitted.workspaceId?.trim() && admitted.agentId?.trim()
     && current?.ready && current.controller === "agent"
-    && (["workspaceId", "agentId", "generation"] as const).every(key => current[key] === admitted[key]));
+    && (["workspaceId", "agentId", "computerId", "generation"] as const).every(key => current[key] === admitted[key]));
 }
 
 const COMPUTER_TOOLS = new Set([

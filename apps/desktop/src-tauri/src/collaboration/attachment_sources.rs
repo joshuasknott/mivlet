@@ -65,7 +65,7 @@ fn plan(ctx: &Context<'_>, request: &WorkAttachmentRequest) -> Result<Attachment
         {
             return Err(invalid("The upload was not shared with this task."));
         }
-        profile(ctx.profiles, &parent.agent_id)?;
+        work::require_local(profile(ctx.profiles, &parent.agent_id)?, Some(&parent))?;
         chain.push(parent);
     }
     if chain.last().unwrap().id != chain[0].root_id {

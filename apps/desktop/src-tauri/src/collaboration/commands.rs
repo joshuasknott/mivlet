@@ -765,7 +765,7 @@ pub(super) fn apply(ctx: &Context<'_>, command: Command) -> Result<()> {
 /// Shared admission prerequisite for ordinary and reset continuations.
 pub(super) fn continuation_context(ctx: &Context<'_>, item: &Work) -> Result<Conversation> {
     let room = ctx.room(&item.conversation_id)?;
-    profile(ctx.profiles, &item.agent_id)?;
+    work::require_local(profile(ctx.profiles, &item.agent_id)?, Some(item))?;
     if !item.workspace_recipient
         && !room
             .participants
@@ -775,6 +775,11 @@ pub(super) fn continuation_context(ctx: &Context<'_>, item: &Work) -> Result<Con
         return Err(invalid("This agent is no longer a participant. Create a new assignment for a current participant."));
     }
     let root = ctx.item(&item.root_id)?;
+    if !root.computer.local() {
+        return Err(invalid(
+            "The parent request requires an unavailable computer.",
+        ));
+    }
     if root.id != item.id && matches!(root.status, WorkStatus::Cancelled | WorkStatus::Completed) {
         return Err(invalid(
             "Start a new request; this assignment's parent has ended.",

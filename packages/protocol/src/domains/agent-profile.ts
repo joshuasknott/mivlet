@@ -16,6 +16,8 @@ export interface MivletLearnedTask {
  * credentials remain in the native credential boundary.
  */
 export interface MivletAgentProfile {
+  computer?: import("./cloud-computer.js").AgentComputerPreference;
+  computerPreferenceError?: "invalid";
   id: string;
   name: string;
   instructions: string;
