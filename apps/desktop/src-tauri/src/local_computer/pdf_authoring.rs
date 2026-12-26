@@ -24,180 +24,6 @@ struct Report {
     blocks: Vec<Block>,
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use serde_json::json;
-
-    fn report() -> Value {
-        json!({"path":"reports/operations.pdf","title":"Quarterly operations report","subtitle":"Q3 results and delivery plan",
-        "blocks":[
-            {"type":"heading","text":"Summary","level":1},
-            {"type":"paragraph","text":"Revenue increased 18%. Crème brûlée costs £26; Δοκιμή and Итог remain selectable text."},
-            {"type":"table","rows":[["Metric","Result"],["Revenue","£73,100"],["Delivery","On schedule"]]},
-            {"type":"bar-chart","title":"Monthly revenue","unit":"GBP thousands","labels":["July","August","September"],"values":[42,58,73]},
-            {"type":"bar-chart","title":"Change against plan","unit":"percent","labels":["Alpha","Beta","Gamma"],"values":[-8,0,12]},
-            {"type":"page-break"},{"type":"heading","text":"Delivery plan","level":1},
-            {"type":"bullet","text":"Complete onboarding review by 12 October."},
-            {"type":"bullet","text":"Publish the customer guide and run acceptance checks."}
-        ]})
-    }
-
-    #[test]
-    fn pdf_report_is_passive_with_embedded_unicode_and_vector_charts() {
-        let (path, bytes) = create(&report()).unwrap();
-        assert_eq!(path, "reports/operations.pdf");
-        let document = super::super::artifacts::checked_pdf(&bytes).unwrap();
-        assert_eq!(document.get_pages().len(), 2);
-        let text = document.extract_text(&[1, 2]).unwrap();
-        for expected in [
-            "Crème brûlée",
-            "£26",
-            "Δοκιμή",
-            "Итог",
-            "Delivery plan",
-            "Page 2 of 2",
-            "September",
-            "73",
-        ] {
-            assert!(text.contains(expected), "Missing {expected}: {text}");
-        }
-        let page = document.get_pages()[&1];
-        let content = Content::decode(&document.get_page_content(page)).unwrap();
-        assert!(
-            content
-                .operations
-                .iter()
-                .filter(|op| op.operator == "re")
-                .count()
-                >= 7
-        );
-        assert!(document.objects.values().any(|object| object
-            .as_dict()
-            .is_ok_and(|dictionary| dictionary.has(b"FontFile2"))));
-    }
-
-    #[test]
-    fn tables_repeat_headers_and_long_words_remain_inside_measured_width() {
-        let mut request = report();
-        let mut rows = vec![vec!["Repeated header".to_string(), "Value".to_string()]];
-        rows.extend(
-            (0..80).map(|index| vec![format!("Record {index}"), format!("Verified value {index}")]),
-        );
-        request["blocks"] =
-            json!([{"type":"table","rows":rows},{"type":"paragraph","text":"a".repeat(2000)}]);
-        let (_, bytes) = create(&request).unwrap();
-        let document = super::super::artifacts::checked_pdf(&bytes).unwrap();
-        let pages = document.get_pages();
-        assert!(pages.len() >= 3);
-        for page in 1..=3 {
-            assert!(document
-                .extract_text(&[page])
-                .unwrap()
-                .contains("Repeated header"));
-        }
-        let font = Font::new(false).unwrap();
-        let lines = wrap(&font, &"a".repeat(2000), 11.0, WIDTH - 2.0 * MARGIN).unwrap();
-        assert_eq!(lines.concat(), "a".repeat(2000));
-        assert!(lines
-            .iter()
-            .all(|line| font.width(line, 11.0).unwrap() <= WIDTH - 2.0 * MARGIN));
-    }
-
-    #[test]
-    fn invalid_dense_and_unsupported_reports_fail_before_delivery() {
-        for block in [
-            json!({"type":"paragraph","text":"مرحبا"}),
-            json!({"type":"paragraph","text":"emoji 🦄"}),
-            json!({"type":"paragraph","text":"e\u{301}"}),
-            json!({"type":"heading","level":4,"text":"Invalid"}),
-            json!({"type":"table","rows":[["One","Two"],["Missing column"]]}),
-            json!({"type":"table","rows":[["A","B","C","D","E","F","G","H"],["Word ".repeat(400),"B","C","D","E","F","G","H"]]}),
-            json!({"type":"bar-chart","title":"Bad","labels":["A","B"],"values":[1]}),
-            json!({"type":"bar-chart","title":"Bad","labels":["A"],"values":[1e13]}),
-            json!({"type":"paragraph","text":"A","url":"https://example.test"}),
-        ] {
-            let mut request = report();
-            request["blocks"] = json!([block]);
-            assert!(create(&request).is_err(), "Accepted {request}");
-        }
-        let mut request = report();
-        request["blocks"] = json!((0..51)
-            .map(|_| json!({"type":"page-break"}))
-            .collect::<Vec<_>>());
-        assert!(create(&request).unwrap_err().contains("50 pages"));
-        request["blocks"] = json!((0..20)
-            .map(|_| json!({"type":"paragraph","text":"a".repeat(8000)}))
-            .collect::<Vec<_>>());
-        assert!(create(&request).unwrap_err().contains("100 KB"));
-    }
-
-    #[test]
-    fn stopped_pdf_preparation_cannot_place_files_and_retry_cannot_overwrite() {
-        let root = tempfile::tempdir().unwrap();
-        let workspace = root.path().join("workspace");
-        std::fs::create_dir(&workspace).unwrap();
-        let authority_root = tempfile::tempdir().unwrap();
-        let authority =
-            super::super::authority::ComputerAuthority::load(authority_root.path()).unwrap();
-        let generation = authority.snapshot().unwrap().generation;
-        let ticket = authority.begin_agent(generation).unwrap();
-        let prepared =
-            super::super::office_authoring::prepare("create-pdf", &report(), &workspace).unwrap();
-        let next = authority.revoke(generation).unwrap();
-        assert!(ticket.commit(|| prepared.commit()).is_err());
-        assert!(!workspace.join("reports").exists());
-        assert!(root.path().read_dir().unwrap().all(|entry| !entry
-            .unwrap()
-            .file_name()
-            .to_string_lossy()
-            .starts_with("office-author-")));
-        authority
-            .drain(next, std::time::Duration::from_secs(1))
-            .unwrap();
-        let fresh = authority.begin_agent(next).unwrap();
-        let prepared =
-            super::super::office_authoring::prepare("create-pdf", &report(), &workspace).unwrap();
-        assert!(fresh
-            .commit(|| prepared.commit())
-            .unwrap()
-            .output
-            .contains("\"validated\":true"));
-        let bytes = std::fs::read(workspace.join("reports/operations.pdf")).unwrap();
-        assert!(
-            super::super::office_authoring::prepare("create-pdf", &report(), &workspace).is_err()
-        );
-        assert_eq!(
-            std::fs::read(workspace.join("reports/operations.pdf")).unwrap(),
-            bytes
-        );
-        let mut escaped = report();
-        escaped["path"] = json!("../../escape.pdf");
-        assert!(
-            super::super::office_authoring::prepare("create-pdf", &escaped, &workspace).is_err()
-        );
-    }
-
-    #[test]
-    #[ignore = "Writes fixed QA reports to an explicitly supplied local test directory"]
-    fn pdf_report_visual_fixture() {
-        let path = std::path::PathBuf::from(
-            std::env::var("MIVLET_PDF_REPORT_QA_DIR")
-                .expect("Choose an existing fixture directory"),
-        );
-        assert!(path.is_absolute() && path.is_dir());
-        let (_, bytes) = create(&report()).unwrap();
-        std::fs::write(path.join("sample.pdf"), bytes).unwrap();
-        let mut request = report();
-        let mut rows = vec![vec!["Repeated header".to_string(), "Value".to_string()]];
-        rows.extend(
-            (0..80).map(|index| vec![format!("Record {index}"), format!("Verified value {index}")]),
-        );
-        request["blocks"] = json!([{"type":"table","rows":rows}]);
-        std::fs::write(path.join("pagination.pdf"), create(&request).unwrap().1).unwrap();
-    }
-}
-
 #[derive(Deserialize)]
 #[serde(tag = "type", rename_all = "kebab-case", deny_unknown_fields)]
 enum Block {
@@ -642,5 +468,179 @@ impl Layout {
             return Err("Generated PDF exceeds the 8 MB report limit.".into());
         }
         Ok(bytes)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn report() -> Value {
+        json!({"path":"reports/operations.pdf","title":"Quarterly operations report","subtitle":"Q3 results and delivery plan",
+        "blocks":[
+            {"type":"heading","text":"Summary","level":1},
+            {"type":"paragraph","text":"Revenue increased 18%. Crème brûlée costs £26; Δοκιμή and Итог remain selectable text."},
+            {"type":"table","rows":[["Metric","Result"],["Revenue","£73,100"],["Delivery","On schedule"]]},
+            {"type":"bar-chart","title":"Monthly revenue","unit":"GBP thousands","labels":["July","August","September"],"values":[42,58,73]},
+            {"type":"bar-chart","title":"Change against plan","unit":"percent","labels":["Alpha","Beta","Gamma"],"values":[-8,0,12]},
+            {"type":"page-break"},{"type":"heading","text":"Delivery plan","level":1},
+            {"type":"bullet","text":"Complete onboarding review by 12 October."},
+            {"type":"bullet","text":"Publish the customer guide and run acceptance checks."}
+        ]})
+    }
+
+    #[test]
+    fn pdf_report_is_passive_with_embedded_unicode_and_vector_charts() {
+        let (path, bytes) = create(&report()).unwrap();
+        assert_eq!(path, "reports/operations.pdf");
+        let document = super::super::artifacts::checked_pdf(&bytes).unwrap();
+        assert_eq!(document.get_pages().len(), 2);
+        let text = document.extract_text(&[1, 2]).unwrap();
+        for expected in [
+            "Crème brûlée",
+            "£26",
+            "Δοκιμή",
+            "Итог",
+            "Delivery plan",
+            "Page 2 of 2",
+            "September",
+            "73",
+        ] {
+            assert!(text.contains(expected), "Missing {expected}: {text}");
+        }
+        let page = document.get_pages()[&1];
+        let content = Content::decode(&document.get_page_content(page)).unwrap();
+        assert!(
+            content
+                .operations
+                .iter()
+                .filter(|op| op.operator == "re")
+                .count()
+                >= 7
+        );
+        assert!(document.objects.values().any(|object| object
+            .as_dict()
+            .is_ok_and(|dictionary| dictionary.has(b"FontFile2"))));
+    }
+
+    #[test]
+    fn tables_repeat_headers_and_long_words_remain_inside_measured_width() {
+        let mut request = report();
+        let mut rows = vec![vec!["Repeated header".to_string(), "Value".to_string()]];
+        rows.extend(
+            (0..80).map(|index| vec![format!("Record {index}"), format!("Verified value {index}")]),
+        );
+        request["blocks"] =
+            json!([{"type":"table","rows":rows},{"type":"paragraph","text":"a".repeat(2000)}]);
+        let (_, bytes) = create(&request).unwrap();
+        let document = super::super::artifacts::checked_pdf(&bytes).unwrap();
+        let pages = document.get_pages();
+        assert!(pages.len() >= 3);
+        for page in 1..=3 {
+            assert!(document
+                .extract_text(&[page])
+                .unwrap()
+                .contains("Repeated header"));
+        }
+        let font = Font::new(false).unwrap();
+        let lines = wrap(&font, &"a".repeat(2000), 11.0, WIDTH - 2.0 * MARGIN).unwrap();
+        assert_eq!(lines.concat(), "a".repeat(2000));
+        assert!(lines
+            .iter()
+            .all(|line| font.width(line, 11.0).unwrap() <= WIDTH - 2.0 * MARGIN));
+    }
+
+    #[test]
+    fn invalid_dense_and_unsupported_reports_fail_before_delivery() {
+        for block in [
+            json!({"type":"paragraph","text":"مرحبا"}),
+            json!({"type":"paragraph","text":"emoji 🦄"}),
+            json!({"type":"paragraph","text":"e\u{301}"}),
+            json!({"type":"heading","level":4,"text":"Invalid"}),
+            json!({"type":"table","rows":[["One","Two"],["Missing column"]]}),
+            json!({"type":"table","rows":[["A","B","C","D","E","F","G","H"],["Word ".repeat(400),"B","C","D","E","F","G","H"]]}),
+            json!({"type":"bar-chart","title":"Bad","labels":["A","B"],"values":[1]}),
+            json!({"type":"bar-chart","title":"Bad","labels":["A"],"values":[1e13]}),
+            json!({"type":"paragraph","text":"A","url":"https://example.test"}),
+        ] {
+            let mut request = report();
+            request["blocks"] = json!([block]);
+            assert!(create(&request).is_err(), "Accepted {request}");
+        }
+        let mut request = report();
+        request["blocks"] = json!((0..51)
+            .map(|_| json!({"type":"page-break"}))
+            .collect::<Vec<_>>());
+        assert!(create(&request).unwrap_err().contains("50 pages"));
+        request["blocks"] = json!((0..20)
+            .map(|_| json!({"type":"paragraph","text":"a".repeat(8000)}))
+            .collect::<Vec<_>>());
+        assert!(create(&request).unwrap_err().contains("100 KB"));
+    }
+
+    #[test]
+    fn stopped_pdf_preparation_cannot_place_files_and_retry_cannot_overwrite() {
+        let root = tempfile::tempdir().unwrap();
+        let workspace = root.path().join("workspace");
+        std::fs::create_dir(&workspace).unwrap();
+        let authority_root = tempfile::tempdir().unwrap();
+        let authority =
+            super::super::authority::ComputerAuthority::load(authority_root.path()).unwrap();
+        let generation = authority.snapshot().unwrap().generation;
+        let ticket = authority.begin_agent(generation).unwrap();
+        let prepared =
+            super::super::office_authoring::prepare("create-pdf", &report(), &workspace).unwrap();
+        let next = authority.revoke(generation).unwrap();
+        assert!(ticket.commit(|| prepared.commit()).is_err());
+        assert!(!workspace.join("reports").exists());
+        assert!(root.path().read_dir().unwrap().all(|entry| !entry
+            .unwrap()
+            .file_name()
+            .to_string_lossy()
+            .starts_with("office-author-")));
+        authority
+            .drain(next, std::time::Duration::from_secs(1))
+            .unwrap();
+        let fresh = authority.begin_agent(next).unwrap();
+        let prepared =
+            super::super::office_authoring::prepare("create-pdf", &report(), &workspace).unwrap();
+        assert!(fresh
+            .commit(|| prepared.commit())
+            .unwrap()
+            .output
+            .contains("\"validated\":true"));
+        let bytes = std::fs::read(workspace.join("reports/operations.pdf")).unwrap();
+        assert!(
+            super::super::office_authoring::prepare("create-pdf", &report(), &workspace).is_err()
+        );
+        assert_eq!(
+            std::fs::read(workspace.join("reports/operations.pdf")).unwrap(),
+            bytes
+        );
+        let mut escaped = report();
+        escaped["path"] = json!("../../escape.pdf");
+        assert!(
+            super::super::office_authoring::prepare("create-pdf", &escaped, &workspace).is_err()
+        );
+    }
+
+    #[test]
+    #[ignore = "Writes fixed QA reports to an explicitly supplied local test directory"]
+    fn pdf_report_visual_fixture() {
+        let path = std::path::PathBuf::from(
+            std::env::var("MIVLET_PDF_REPORT_QA_DIR")
+                .expect("Choose an existing fixture directory"),
+        );
+        assert!(path.is_absolute() && path.is_dir());
+        let (_, bytes) = create(&report()).unwrap();
+        std::fs::write(path.join("sample.pdf"), bytes).unwrap();
+        let mut request = report();
+        let mut rows = vec![vec!["Repeated header".to_string(), "Value".to_string()]];
+        rows.extend(
+            (0..80).map(|index| vec![format!("Record {index}"), format!("Verified value {index}")]),
+        );
+        request["blocks"] = json!([{"type":"table","rows":rows}]);
+        std::fs::write(path.join("pagination.pdf"), create(&request).unwrap().1).unwrap();
     }
 }
