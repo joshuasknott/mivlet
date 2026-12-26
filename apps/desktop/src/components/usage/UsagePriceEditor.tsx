@@ -40,7 +40,14 @@ export function UsagePriceEditor({
           <a href={price.source} target="_blank" rel="noreferrer">
             Pricing source
           </a>
-          <span>Observed {timestamp(price.observedAt)}</span>
+          <span>
+            Observed{" "}
+            {price.origin === "automatic"
+              ? timestamp(price.observedAt)
+              : new Date(price.observedAt).toLocaleDateString(undefined, {
+                  timeZone: "UTC",
+                })}
+          </span>
         </p>
       ) : null}
       <form
