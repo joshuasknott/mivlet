@@ -42,3 +42,18 @@ test("OpenUI retains the AG-UI event names it consumes", () => {
   for (const name of ["TEXT_MESSAGE_START", "TEXT_MESSAGE_CONTENT", "TEXT_MESSAGE_END", "RUN_STARTED", "RUN_FINISHED", "RUN_ERROR", "TOOL_CALL_START", "TOOL_CALL_ARGS", "TOOL_CALL_END"])
     assert.equal(EventType[name], name);
 });
+
+test("the host HTML parser can traverse and serialize nodes with the updated domutils", () => {
+  const { parseDocument, DomUtils } = coreRequire("htmlparser2");
+  const document = parseDocument("<p>A &amp; <b>B</b></p>");
+  assert.equal(DomUtils.textContent(document), "A & B");
+  assert.equal(DomUtils.getOuterHTML(document), "<p>A &amp; <b>B</b></p>");
+});
+
+test("desktop jsdom can parse and serialize fragments with the updated parse5", () => {
+  const desktopRequire = createRequire(join(root, "apps/desktop/package.json"));
+  const { JSDOM } = desktopRequire("jsdom");
+  const fragment = JSDOM.fragment("<p>A &amp; <b>B</b></p>");
+  assert.equal(fragment.textContent, "A & B");
+  assert.equal(fragment.firstChild.outerHTML, "<p>A &amp; <b>B</b></p>");
+});
