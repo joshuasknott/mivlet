@@ -67,7 +67,6 @@ export function useWorkspaceSearch(
     limit,
   } = options;
   const [query, setQuery] = useState("");
-  const [debouncedQuery, setDebouncedQuery] = useState("");
   const [settledPage, setSettledPage] = useState<SearchPage>();
   const [loading, setLoading] = useState(false);
   const trimmedQuery = query.trim();
@@ -82,14 +81,12 @@ export function useWorkspaceSearch(
     limit ?? "",
     enabled ? "1" : "0",
   ].join("\u0000");
-  const scopeRef = useRef(scopeKey);
   const canSearch =
     enabled &&
     Boolean(workspaceId) &&
     trimmedQuery.length >= MINIMUM_QUERY_LENGTH;
   const page =
     canSearch &&
-    trimmedQuery === debouncedQuery &&
     settledPage?.query === trimmedQuery &&
     settledPage.scopeKey === scopeKey
       ? settledPage
@@ -126,7 +123,7 @@ export function useWorkspaceSearch(
           limit,
           cursor,
         });
-        if (id !== sequence.current || scopeRef.current !== scopeKey) return;
+        if (id !== sequence.current) return;
         setSettledPage((current) => {
           let results = response.results;
           if (cursor && current?.query === text && current.scopeKey === scopeKey) {
@@ -147,7 +144,7 @@ export function useWorkspaceSearch(
           };
         });
       } catch (caught) {
-        if (id !== sequence.current || scopeRef.current !== scopeKey) return;
+        if (id !== sequence.current) return;
         setSettledPage((current) => ({
           ...(current?.query === text && current.scopeKey === scopeKey
             ? current
@@ -157,7 +154,7 @@ export function useWorkspaceSearch(
           error: caught instanceof Error ? caught.message : "Search failed.",
         }));
       } finally {
-        if (id === sequence.current && scopeRef.current === scopeKey) {
+        if (id === sequence.current) {
           setLoading(false);
         }
       }
@@ -166,40 +163,33 @@ export function useWorkspaceSearch(
   );
 
   useEffect(() => {
-    scopeRef.current = scopeKey;
-    sequence.current += 1;
+    // Invalidate on the edit itself. Only the next native call is debounced,
+    // so returning to the same text cannot revive a previous page or cursor.
     setSettledPage(undefined);
-  }, [scopeKey]);
-
-  useEffect(() => {
-    if (debounceMs <= 0) {
-      setDebouncedQuery(trimmedQuery);
-      return;
+    setLoading(false);
+    let timer: number | undefined;
+    if (canSearch) {
+      if (debounceMs <= 0) void request(trimmedQuery);
+      else timer = window.setTimeout(() => void request(trimmedQuery), debounceMs);
     }
-    const timer = window.setTimeout(
-      () => setDebouncedQuery(trimmedQuery),
-      debounceMs,
-    );
-    return () => window.clearTimeout(timer);
-  }, [trimmedQuery, debounceMs]);
-
-  useEffect(() => {
-    void request(debouncedQuery);
-  }, [request, debouncedQuery]);
+    return () => {
+      window.clearTimeout(timer);
+      sequence.current += 1;
+    };
+  }, [canSearch, trimmedQuery, debounceMs, request]);
 
   const loadMore = useCallback(() => {
     if (!nextCursor || loading) return;
-    void request(debouncedQuery, nextCursor);
-  }, [nextCursor, loading, request, debouncedQuery]);
+    void request(trimmedQuery, nextCursor);
+  }, [nextCursor, loading, request, trimmedQuery]);
 
   const refresh = useCallback(() => {
-    if (trimmedQuery === debouncedQuery) void request(debouncedQuery);
-  }, [request, debouncedQuery, trimmedQuery]);
+    if (page) void request(trimmedQuery);
+  }, [request, page, trimmedQuery]);
 
   const reset = useCallback(() => {
     sequence.current += 1;
     setQuery("");
-    setDebouncedQuery("");
     setSettledPage(undefined);
     setLoading(false);
   }, []);
