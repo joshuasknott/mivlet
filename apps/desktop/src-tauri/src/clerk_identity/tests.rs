@@ -463,10 +463,51 @@ fn oauth_access_token_may_omit_audience_but_identity_token_may_not() {
 
 #[test]
 fn jwt_key_selection_requires_an_explicit_matching_kid() {
-    let error = decoding_key_for(None, &Jwks { keys: Vec::new() })
-        .err()
-        .expect("missing kid must fail");
+    let error =
+        decoding_key_for(None, &Jwks { keys: Vec::new() }).expect_err("missing kid must fail");
     assert_eq!(error.message, "Clerk token did not identify a signing key.");
+}
+
+#[test]
+fn jwt_verification_checks_rs256_signatures() {
+    // Synthetic claims with a disposable signing key. Only the public parameters
+    // and signature are retained. No Clerk account or network access is needed.
+    const MODULUS: &str = concat!(
+        "u3D-lRwlaa_quEEuG1qNN_vbnkROvw3QS45DUUf_2hlPulxzTzHatiPFJU2CJJK6RzKqw6cv-xCo",
+        "eO9YOVQt0cv_Yp6kcHNWNWnh3QtlY1s4G5NJWjscH0OIM3LNhFEd8CAuSCscwqktoPUlq10ijooz",
+        "xNrXNhusDWef96zpHimTsZdBoif82pWiIXUGB8ZMIoMKGDgq5SCA47EOrmO29O87m6k_J87RkYEG",
+        "LZiZrqlngBuufX-KJ6F4nrKiDP_DCUsBomV0sNZ62NMoAfnadQZyKaNlThsT0gJlBZ1KJrV9SGPS",
+        "nBTikm3QQzzC-18zhEiOz_xb5BlzLkR93oxfjw",
+    );
+    const SIGNATURE: &str = concat!(
+        "jEKDPvXbFbuHk1BKRgE5Z2CXl2FQ_eyMhz5YgCDhOw8WT6PV3CEFAy-W7EfK6x3iaPHgXlmNvOFG",
+        "jm8wBnE8oP0w4eBZrzFUj-X--FWlPgdKu6ElH4wRdEzG5EM0uLBsUS9C0YXNaFLaOQv0kU_c7Lgc",
+        "AJ36e771gclyjSgHikIWC_IsDwcVLYu1UvXOpcUR8fGQ68xNCPGOogkDmzHD_o6E_xG07zwLMn3t",
+        "zst4_5IczYGtocDY_Kz6BqgHeMICK0J9DI2f01c3uc6VJg2-KnfEG2_BMbAXbm6PywcQvZdneFnR",
+        "K28KuBl-tpPSgKHdTOzAN3ZzGc_1nGpBdDj2qg",
+    );
+    let jwks = Jwks {
+        keys: vec![Jwk {
+            kid: Some("test-key".into()),
+            kty: "RSA".into(),
+            alg: Some("RS256".into()),
+            n: MODULUS.into(),
+            e: "AQAB".into(),
+        }],
+    };
+    let header = URL_SAFE_NO_PAD.encode(r#"{"alg":"RS256","kid":"test-key"}"#);
+    let claims = r#"{"iss":"https://issuer.example","sub":"test-user","aud":"mivlet-desktop","azp":"client_123","exp":4102444800}"#;
+    let token = |body: &str| format!("{header}.{}.{SIGNATURE}", URL_SAFE_NO_PAD.encode(body));
+    let config = test_config();
+    let verified = validate_jwt_with_jwks(&token(claims), &config, &jwks, true)
+        .expect("the configured provider should verify a valid RS256 signature");
+    assert_eq!(verified.sub, "test-user");
+
+    let altered = claims.replace("test-user", "different-user");
+    let error = validate_jwt_with_jwks(&token(&altered), &config, &jwks, true)
+        .expect_err("a changed subject must invalidate the signature");
+    assert_eq!(error.code, "invalid-token");
+    assert!(error.message.contains("signature did not match"));
 }
 
 #[test]

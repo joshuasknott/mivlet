@@ -54,7 +54,7 @@ url = "2"
 # Extract the main readable text and source metadata from fetched HTML. This is
 # local parsing only; Mivlet still owns outbound policy, size limits and citations.
 dom_smoothie = "0.18"
-jsonwebtoken = { version = "9", default-features = false }
+jsonwebtoken = { version = "10", default-features = false, features = ["aws_lc_rs"] }
 # OS-secure credential storage for agent-runtime API keys. The keyring crate
 # speaks the platform-native store (Windows Credential Manager, macOS
 # Keychain, Linux Secret Service) and ships a `mock` in-process backend used
