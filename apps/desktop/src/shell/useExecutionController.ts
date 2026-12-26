@@ -18,10 +18,15 @@ import {
   type DesktopToolExecutorOptions,
 } from "../lib/desktop-tool-runtime";
 import { chatConnectorIds, chatConnectorTools } from "../lib/connector-chat";
-import { isLocalComputerTool } from "../lib/computer-tools";
+import { isLocalComputerTool, sameComputer } from "../lib/computer-tools";
 import { resolveHostedComputerScope } from "../lib/hosted-computer-scope";
 import { modelsForProvider } from "../lib/provider-models";
 import { cancelRuntimeLocalComputer } from "../runtime/domains/local-computer";
+
+function authority(node: LocalComputerSnapshot) {
+  const { workspaceId, agentId, computerId, generation, controller, lifecycle } = node;
+  return { workspaceId, agentId, computerId, generation, controller, ready: lifecycle === "ready" };
+}
 
 export function useExecutionController({
   runtime,
@@ -65,24 +70,26 @@ export function useExecutionController({
   const activeAgentId = activeProfile?.id;
   const localRoute = useRef(false);
   localRoute.current = !!activeProfile && usesLocalComputer(activeProfile);
+  const scope = { workspaceId: activeWorkspaceId, agentId: activeAgentId };
+  const sameScope = (target: { workspaceId?: string; agentId?: string }) =>
+    target.workspaceId === activeWorkspaceId && target.agentId === activeAgentId;
+  const accounts = (manifests: typeof runtime.connectorManifests) =>
+    Object.fromEntries(manifests.flatMap(({ id, account }) => account?.id ? [[id, account.id]] : []));
   const connectorAccessRef = useRef({
-    workspaceId: activeWorkspaceId,
-    agentId: activeAgentId,
+    ...scope,
     ids: [] as string[],
     accounts: {} as Record<string, string>,
   });
   const turnConnectorsRef = useRef({
-    workspaceId: activeWorkspaceId,
-    agentId: activeAgentId,
+    ...scope,
     ids: [] as string[],
     routes: {} as Record<string, string>,
   });
   const turn = turnConnectorsRef.current;
   connectorAccessRef.current = {
-    workspaceId: activeWorkspaceId,
-    agentId: activeAgentId,
+    ...scope,
     ids:
-      turn.workspaceId === activeWorkspaceId && turn.agentId === activeAgentId
+      sameScope(turn)
         ? chatConnectorIds([], runtime.connectorManifests).filter(
             (id) =>
               turn.ids.includes(id) &&
@@ -92,11 +99,7 @@ export function useExecutionController({
                 )?.connectionRoute ?? "native"),
           )
         : [],
-    accounts: Object.fromEntries(
-      runtime.connectorManifests.flatMap((manifest) =>
-        manifest.account?.id ? [[manifest.id, manifest.account.id]] : [],
-      ),
-    ),
+    accounts: accounts(runtime.connectorManifests),
   };
   const hostedScope = resolveHostedComputerScope(runtime.accountWorkspaceStatus);
   const hostedWorkspaceId = hostedScope?.workspaceId ?? null;
@@ -108,24 +111,12 @@ export function useExecutionController({
   });
   const localComputerRef =
     useRef<DesktopToolExecutorOptions["localComputer"]>(undefined);
-  const computerTurnRef = useRef<{
-    computerId: string;
-    workspaceId: string;
-    agentId: string;
-    generation: number;
-  } | null>(null);
-  localComputerRef.current =
-    activeWorkspaceId && activeAgentId
-      ? {
-          workspaceId: activeWorkspaceId,
-          agentId: activeAgentId,
-          computerId: localComputer.node?.computerId,
-          ready: localComputer.node?.lifecycle === "ready" &&
-            localComputer.node.workspaceId === activeWorkspaceId && localComputer.node.agentId === activeAgentId,
-          generation: localComputer.node?.generation,
-          controller: localComputer.node?.controller,
-        }
-      : undefined;
+  const computerTurnRef = useRef<LocalComputerSnapshot | null>(null);
+  const node = localComputer.node;
+  localComputerRef.current = activeWorkspaceId && activeAgentId
+    ? node && sameScope(node) ? authority(node)
+      : { workspaceId: activeWorkspaceId, agentId: activeAgentId, ready: false }
+    : undefined;
   const hostedComputer = useHostedComputer({
     workspaceId: hostedWorkspaceId,
     agentId: activeAgentId ?? "agent-unavailable",
@@ -173,12 +164,10 @@ export function useExecutionController({
       createDesktopToolExecutor(approvalGate, {
         connectorIds: connectorAccessRef.current.ids,
         connectorAccessCurrent: (connectorId) =>
-          connectorAccessRef.current.workspaceId === activeWorkspaceId &&
-          connectorAccessRef.current.agentId === activeAgentId &&
+          sameScope(connectorAccessRef.current) &&
           connectorAccessRef.current.ids.includes(connectorId),
         connectorAccountCurrent: (connectorId) =>
-          connectorAccessRef.current.workspaceId === activeWorkspaceId &&
-          connectorAccessRef.current.agentId === activeAgentId
+          sameScope(connectorAccessRef.current)
             ? connectorAccessRef.current.accounts[connectorId]
             : undefined,
         workspaceId: activeWorkspaceId,
@@ -186,14 +175,7 @@ export function useExecutionController({
         localComputerCurrent: () => localComputerRef.current,
         prepareLocalComputer: async (tool) => {
           const saved = localComputerRef.current;
-          if (
-            !saved ||
-            saved.workspaceId !== activeWorkspaceId ||
-            saved.agentId !== activeAgentId
-          )
-            throw new Error(
-              "The active agent changed before computer startup.",
-            );
+          if (!saved || !sameScope(saved)) throw new Error("The active agent changed.");
           const node = await localComputer.prepareForTool(tool);
           const current = localComputerRef.current;
           if (
@@ -203,30 +185,15 @@ export function useExecutionController({
             cancelRequestedRef.current
           )
             throw new Error(
-              "Computer startup was interrupted. Refresh before continuing.",
+              "Computer startup was interrupted.",
             );
-          localComputerRef.current = {
-            workspaceId: node.workspaceId,
-            agentId: node.agentId,
-            computerId: node.computerId,
-            ready: node.lifecycle === "ready",
-            generation: node.generation,
-            controller: node.controller,
-          };
+          localComputerRef.current = authority(node);
         },
-        shouldCancel: () =>
-          !localRoute.current || cancelRequestedRef.current ||
-          Boolean(
-            computerTurnRef.current &&
-            (!localComputerRef.current ||
-              computerTurnRef.current.computerId !== localComputerRef.current.computerId ||
-              computerTurnRef.current.workspaceId !==
-              localComputerRef.current.workspaceId ||
-              computerTurnRef.current.agentId !==
-                localComputerRef.current.agentId ||
-              computerTurnRef.current.generation !==
-                localComputerRef.current.generation),
-          ),
+        shouldCancel: () => {
+          const turn = computerTurnRef.current;
+          return !localRoute.current || cancelRequestedRef.current ||
+            !!turn && !sameComputer(turn, localComputerRef.current);
+        },
         onExecuting: (approval, tool) =>
           executionActivityRef.current(approval.id, tool),
         ...(hostedWorkspaceId && activeHostedDeviceId && activeAgentId
@@ -293,7 +260,7 @@ export function useExecutionController({
         throw new Error("Antigravity permission was denied.");
       }
     },
-    shouldCancel: () => cancelRequestedRef.current,
+    shouldCancel: () => !localRoute.current || cancelRequestedRef.current,
     onCancel: () => {
       cancelRequestedRef.current = true;
       cancelApprovals();
@@ -315,15 +282,7 @@ export function useExecutionController({
       const hasActiveAttempt = Boolean(agent.getActiveAttemptId());
       if (!hasActiveAttempt && !includePendingSubmission) return false;
       cancelRequestedRef.current = true;
-      const computer = computerOverride
-        ? {
-            workspaceId: computerOverride.workspaceId,
-            agentId: computerOverride.agentId,
-            ready: computerOverride.lifecycle === "ready",
-            generation: computerOverride.generation,
-            controller: computerOverride.controller,
-          }
-        : localComputerRef.current;
+      const computer = computerOverride ? authority(computerOverride) : localComputerRef.current;
       // Native cancellation revokes admitted computer operations even while the
       // provider is stopping or waiting for a tool result.
       const cancellation =
@@ -349,28 +308,16 @@ export function useExecutionController({
       cancelRequestedRef.current = false;
     },
     beginConnectorTurn: async () => {
-      const computer = await localComputer.refresh();
-      computerTurnRef.current = computer
-        ? {
-            computerId: computer.computerId,
-            workspaceId: computer.workspaceId,
-            agentId: computer.agentId,
-            generation: computer.generation,
-          }
-        : null;
+      computerTurnRef.current = await localComputer.refresh() ?? null;
       const latest = await runtime.refreshConnectorStatuses();
-      if (
-        connectorAccessRef.current.workspaceId !== activeWorkspaceId ||
-        connectorAccessRef.current.agentId !== activeAgentId
-      )
+      if (!sameScope(connectorAccessRef.current))
         throw new Error(
           "The active conversation changed. Send your message again.",
         );
       const manifests = latest ?? [];
       const ids = chatConnectorIds([], manifests);
       turnConnectorsRef.current = {
-        workspaceId: activeWorkspaceId,
-        agentId: activeAgentId,
+        ...scope,
         ids,
         routes: Object.fromEntries(
           manifests.map((manifest) => [
@@ -380,28 +327,17 @@ export function useExecutionController({
         ),
       };
       connectorAccessRef.current = {
-        workspaceId: activeWorkspaceId,
-        agentId: activeAgentId,
+        ...scope,
         ids,
-        accounts: Object.fromEntries(
-          manifests.flatMap((manifest) =>
-            manifest.account?.id ? [[manifest.id, manifest.account.id]] : [],
-          ),
-        ),
+        accounts: accounts(manifests),
       };
       return { ids, tools: chatConnectorTools(ids, manifests) };
     },
     endConnectorTurn: () => {
-      if (
-        turnConnectorsRef.current.workspaceId === activeWorkspaceId &&
-        turnConnectorsRef.current.agentId === activeAgentId
-      ) {
+      if (sameScope(turnConnectorsRef.current)) {
         turnConnectorsRef.current.ids = [];
       }
-      if (
-        connectorAccessRef.current.workspaceId === activeWorkspaceId &&
-        connectorAccessRef.current.agentId === activeAgentId
-      ) {
+      if (sameScope(connectorAccessRef.current)) {
         connectorAccessRef.current.ids = [];
         connectorAccessRef.current.accounts = {};
       }
