@@ -303,7 +303,7 @@ test("retained hardening for withdrawn advisories grants no audit exemptions", (
   });
   for (const [packageName, version, advisory] of [
     ["braces", "3.0.3", "GHSA-vfj7-8cjw-p6xm"],
-    ["http-cache-semantics", "4.2.0", "GHSA-ch52-4w7c-c8xp"],
+    ["http-cache-semantics", "4.3.0", "GHSA-ch52-4w7c-c8xp"],
   ]) {
     const finding = {
       github_advisory_id: advisory,
