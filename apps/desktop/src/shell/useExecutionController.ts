@@ -1,3 +1,4 @@
+import { usesLocalComputer } from "@mivlet/protocol";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import type { LocalComputerSnapshot } from "@mivlet/protocol";
 import { useHostedBrowserController } from "../hooks/useHostedBrowserController";
@@ -58,9 +59,12 @@ export function useExecutionController({
       ? runtime.accountWorkspaceStatus.activeWorkspace.localWorkspaceId
       : undefined;
   const requestedAgentId = executionAgentId ?? runtime.activeAgentId;
-  const activeAgentId = runtime.agents.find(
+  const activeProfile = runtime.agents.find(
     (profile) => profile.id === requestedAgentId,
-  )?.id;
+  );
+  const activeAgentId = activeProfile?.id;
+  const localRoute = useRef(false);
+  localRoute.current = !!activeProfile && usesLocalComputer(activeProfile);
   const connectorAccessRef = useRef({
     workspaceId: activeWorkspaceId,
     agentId: activeAgentId,
@@ -105,6 +109,7 @@ export function useExecutionController({
   const localComputerRef =
     useRef<DesktopToolExecutorOptions["localComputer"]>(undefined);
   const computerTurnRef = useRef<{
+    computerId: string;
     workspaceId: string;
     agentId: string;
     generation: number;
@@ -114,7 +119,9 @@ export function useExecutionController({
       ? {
           workspaceId: activeWorkspaceId,
           agentId: activeAgentId,
-          ready: localComputer.node?.lifecycle === "ready",
+          computerId: localComputer.node?.computerId,
+          ready: localComputer.node?.lifecycle === "ready" &&
+            localComputer.node.workspaceId === activeWorkspaceId && localComputer.node.agentId === activeAgentId,
           generation: localComputer.node?.generation,
           controller: localComputer.node?.controller,
         }
@@ -175,6 +182,7 @@ export function useExecutionController({
             ? connectorAccessRef.current.accounts[connectorId]
             : undefined,
         workspaceId: activeWorkspaceId,
+        localComputer: localComputerRef.current,
         localComputerCurrent: () => localComputerRef.current,
         prepareLocalComputer: async (tool) => {
           const saved = localComputerRef.current;
@@ -200,17 +208,19 @@ export function useExecutionController({
           localComputerRef.current = {
             workspaceId: node.workspaceId,
             agentId: node.agentId,
+            computerId: node.computerId,
             ready: node.lifecycle === "ready",
             generation: node.generation,
             controller: node.controller,
           };
         },
         shouldCancel: () =>
-          cancelRequestedRef.current ||
+          !localRoute.current || cancelRequestedRef.current ||
           Boolean(
             computerTurnRef.current &&
-            localComputerRef.current &&
-            (computerTurnRef.current.workspaceId !==
+            (!localComputerRef.current ||
+              computerTurnRef.current.computerId !== localComputerRef.current.computerId ||
+              computerTurnRef.current.workspaceId !==
               localComputerRef.current.workspaceId ||
               computerTurnRef.current.agentId !==
                 localComputerRef.current.agentId ||
@@ -219,17 +229,6 @@ export function useExecutionController({
           ),
         onExecuting: (approval, tool) =>
           executionActivityRef.current(approval.id, tool),
-        ...(activeWorkspaceId && activeAgentId
-          ? {
-              localComputer: {
-                workspaceId: activeWorkspaceId,
-                agentId: activeAgentId,
-                ready: localComputer.node?.lifecycle === "ready",
-                generation: localComputer.node?.generation,
-                controller: localComputer.node?.controller,
-              },
-            }
-          : {}),
         ...(hostedWorkspaceId && activeHostedDeviceId && activeAgentId
           ? {
               hostedComputer: {
@@ -353,6 +352,7 @@ export function useExecutionController({
       const computer = await localComputer.refresh();
       computerTurnRef.current = computer
         ? {
+            computerId: computer.computerId,
             workspaceId: computer.workspaceId,
             agentId: computer.agentId,
             generation: computer.generation,

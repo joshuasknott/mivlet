@@ -1,3 +1,4 @@
+import { usesLocalComputer } from "@mivlet/protocol";
 import type {
   BackendProvider,
   CollaborationCommand,
@@ -147,6 +148,26 @@ export class WorkspaceExecution {
       finish: (result: ScheduledWorkResult) => void;
     }
   >();
+  private revoke(session: ExecutionSession) {
+    if (session.cancelled) return;
+    session.cancelled = true;
+    this.approvals.release(session.key);
+    void session.cancel?.().catch((error) => this.report(error));
+  }
+  reconcileProfiles(profiles: MivletAgentProfile[]) {
+    for (const session of this.state.sessions) {
+      const profile = profiles.find((agent) => agent.id === session.work.agentId);
+      if (!profile || !usesLocalComputer(profile) ||
+          (!session.work.schedule && profile.modelId !== session.work.modelOptionId)) {
+        this.revoke(session);
+      }
+    }
+  }
+  private localRoute(work: CollaborationWorkItem, data = this.state.data) {
+    return work.workspaceId === this.workspaceId && usesLocalComputer(work) &&
+      (work.rootId === work.id || data.work.some(root =>
+        root.id === work.rootId && root.workspaceId === this.workspaceId && usesLocalComputer(root)));
+  }
   private disposed = false;
   private closing: Promise<void> | null = null;
   constructor(
@@ -284,10 +305,12 @@ export class WorkspaceExecution {
       if (
         !current ||
         current.generation !== session.work.generation ||
+        current.agentId !== session.work.agentId ||
+        current.rootId !== session.work.rootId ||
+        !this.localRoute(current, data) ||
         !activeWork(current)
       ) {
-        session.cancelled = true;
-        void session.cancel?.().catch((error) => this.report(error));
+        this.revoke(session);
       }
     }
     this.emit({
@@ -412,14 +435,18 @@ export class WorkspaceExecution {
           provider.id === model?.providerId &&
           provider.authState === "connected",
       );
-      if (!profile || !model || !provider) {
+      if (work.workspaceId !== this.workspaceId) continue;
+      const blocked = !this.localRoute(work) || (profile && !usesLocalComputer(profile));
+      if (!profile || !model || !provider || blocked) {
         this.stopping.add(work.id);
         void this.command({
           action: "work-status",
           id: work.id,
           generation: work.generation,
           status: "failed",
-          reason: !profile
+          reason: blocked
+            ? "This computer selection cannot run Work here. Instabox execution is unavailable."
+            : !profile
             ? "This teammate was removed. Choose a current participant."
             : "The saved provider or model is unavailable. Reconnect it and explicitly continue.",
         })
@@ -517,7 +544,9 @@ export class WorkspaceExecution {
       !session.cancelled &&
       !this.stopping.has(session.work.id) &&
       Boolean(
-        work && work.generation === session.work.generation && activeWork(work),
+        work && work.agentId === session.work.agentId &&
+          work.generation === session.work.generation && activeWork(work) &&
+          this.localRoute(work) && usesLocalComputer(session.profile),
       )
     );
   }
@@ -691,7 +720,10 @@ export class WorkspaceExecution {
     const sessions = this.state.sessions.filter((session) =>
       affected.has(session.work.id),
     );
-    for (const session of sessions) session.cancelled = true;
+    for (const session of sessions) {
+      session.cancelled = true;
+      this.approvals.release(session.key);
+    }
     this.emit();
     // Freeze streams and revoke computer control immediately, then flush the
     // already accepted checkpoint before invalidating native generations.
@@ -726,7 +758,10 @@ export class WorkspaceExecution {
       expectedGeneration: work.generation,
     }));
     for (const { id } of targets) this.stopping.add(id);
-    for (const session of this.state.sessions) session.cancelled = true;
+    for (const session of this.state.sessions) {
+      session.cancelled = true;
+      this.approvals.release(session.key);
+    }
     const nativeStop = (async () => {
       for (const target of targets) {
         try {

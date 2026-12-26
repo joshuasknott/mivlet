@@ -109,6 +109,7 @@ export interface WorkAttachment {
   sha256?: string;
 }
 export interface CollaborationWorkItem {
+  computer?: import("./cloud-computer.js").AgentComputerPreference;
   repositoryBinding?: import("./coding").RepositoryWorkBinding;
   queue?: WorkQueue;
   outcomeGoal?: OutcomeGoal;

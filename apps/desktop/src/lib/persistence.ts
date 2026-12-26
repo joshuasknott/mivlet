@@ -1,3 +1,4 @@
+import { normalizeAgentComputerPreference } from "@mivlet/protocol";
 import type {
   ApprovalAuditEntry,
   ApprovalGrant,
@@ -89,7 +90,7 @@ export function persistShellState(state: PersistedShellState) {
   }
 
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, agents: normalizeAgentProfiles(state.agents) }));
   } catch {
     // Local persistence is best-effort in preview and private browsing modes.
   }
@@ -105,7 +106,7 @@ export function shellStateToRuntimeSnapshot(state: PersistedShellState): Runtime
     approvalAudit: state.approvalAudit,
     dismissedApprovalIds: state.dismissedApprovalIds,
     approvalRules: state.approvalRules,
-    agents: state.agents,
+    agents: normalizeAgentProfiles(state.agents),
     agentRevision: state.agentRevision ?? 0,
     activeAgentId: state.activeAgentId,
     sidebarPreferences: normalizeSidebarPreferences(state.sidebarPreferences),
@@ -210,6 +211,8 @@ function normalizeAgentProfiles(agents: MivletAgentProfile[] | undefined): Mivle
       : [];
     return {
       ...agent,
+      computer: normalizeAgentComputerPreference(agent.computer),
+      computerPreferenceError: agent.computerPreferenceError === undefined ? undefined : "invalid",
       notificationsEnabled: agent.notificationsEnabled !== false,
       reasoningEffort: typeof agent.reasoningEffort === "string" && /^[a-z][a-z0-9-]{0,31}$/.test(agent.reasoningEffort) ? agent.reasoningEffort : undefined,
       fastMode: agent.fastMode === true,

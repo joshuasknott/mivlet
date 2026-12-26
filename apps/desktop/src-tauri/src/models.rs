@@ -1102,6 +1102,17 @@ pub struct CustomApprovalSettings {
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MivletAgentProfile {
+    #[serde(
+        default,
+        skip_serializing_if = "crate::computer_preference::ComputerPreference::legacy"
+    )]
+    pub computer: crate::computer_preference::ComputerPreference,
+    #[serde(
+        default,
+        deserialize_with = "crate::computer_preference::invalid_marker",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub computer_preference_error: Option<String>,
     pub id: String,
     pub name: String,
     pub instructions: String,

@@ -101,6 +101,7 @@ fn eligible(ctx: &Context<'_>, item: &Work) -> Result<()> {
         return Err(invalid("Cloud text tasks need one unstarted queued request without files, tools, project context, schedules or delegated work."));
     }
     let agent = profile(ctx.profiles, &item.agent_id)?;
+    work::require_local(agent, Some(item))?;
     if agent.model_id != item.model_option_id {
         return Err(invalid(
             "The agent's selected model changed. Start a fresh request.",

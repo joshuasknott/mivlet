@@ -1,3 +1,4 @@
+import { currentComputer } from "./desktop-tool-options";
 import type { DesktopToolExecutorOptions } from "./desktop-tool-options";
 const CANCELLED = "This connected app task was cancelled or its access changed.";
 
@@ -8,13 +9,14 @@ export async function runConnectedApp<T extends { client: { close(): Promise<voi
   open: () => Promise<T>,
   execute: (connection: T, requireCurrent: () => void) => Promise<R>,
 ): Promise<R> {
-  const admitted = options.localComputerCurrent?.() ?? options.localComputer;
+  const admitted = currentComputer(options);
   const generation = admitted ? { ...admitted } : undefined;
   const current = () => {
     if (options.shouldCancel?.() || !accessCurrent()) return false;
-    if (!generation) return true;
-    const now = options.localComputerCurrent?.() ?? options.localComputer;
+    if (!generation) return !options.localComputerCurrent;
+    const now = currentComputer(options);
     return now?.workspaceId === generation.workspaceId && now.agentId === generation.agentId
+      && now.computerId === generation.computerId
       && now.generation === generation.generation && now.controller !== "human" && now.controller !== "paused";
   };
   let connection: T | undefined;

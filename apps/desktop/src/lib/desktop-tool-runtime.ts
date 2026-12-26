@@ -22,6 +22,7 @@
  * keeping the desktop testable without a live runtime.
  */
 
+import { currentComputer } from "./desktop-tool-options";
 import type {
   ApprovalRequest,
   ApprovalResolutionRequest,
@@ -81,9 +82,9 @@ export function createDesktopToolExecutor(
       if (!action || !payload || typeof payload !== "object" || Array.isArray(payload)
         || Object.values(payload).some(value => typeof value !== "string")) throw new Error("Supply an action and a payload of string values.");
       const uploadSource = action === "google-drive.upload-artifact"
-        ? { ...(options.localComputerCurrent?.() ?? options.localComputer) } : undefined;
+        ? { ...currentComputer(options) } : undefined;
       const checkUploadSource = () => {
-        if (uploadSource && (!computerAuthorityCurrent(uploadSource, options.localComputerCurrent?.() ?? options.localComputer)
+        if (uploadSource && (!computerAuthorityCurrent(uploadSource, currentComputer(options))
           || uploadSource.workspaceId !== options.workspaceId || !uploadSource.agentId)) {
           throw new Error("Computer control changed. Use the saved agent's current computer to upload this deliverable.");
         }
@@ -126,18 +127,25 @@ export function createDesktopToolExecutor(
     }
     const hostedShellRequested = parsed.location === "hosted";
     const computerTool = isLocalComputerTool(toolName, args);
-    if (computerTool && !(options.localComputerCurrent?.() ?? options.localComputer)?.ready) {
+    const initial = computerTool ? currentComputer(options) : undefined;
+    if (computerTool && options.localComputerCurrent && !initial) {
+      throw new Error("Computer control changed before startup.");
+    }
+    if (computerTool && !initial?.ready) {
       if (options.shouldCancel?.()) throw new Error("This task was cancelled.");
       await options.prepareLocalComputer?.(toolName);
     }
     const admittedComputer = computerTool
-      ? { ...(options.localComputerCurrent?.() ?? options.localComputer) }
+      ? { ...currentComputer(options) }
       : undefined;
     const checkComputerAuthority = () => {
       if (options.shouldCancel?.()) throw new Error("This task was cancelled. Refresh the computer before continuing.");
       if (!admittedComputer) return;
-      const current = options.localComputerCurrent?.() ?? options.localComputer;
-      if (!computerAuthorityCurrent(admittedComputer, current)) {
+      const current = currentComputer(options);
+      const captured = options.localComputer;
+      if (!computerAuthorityCurrent(admittedComputer, current) ||
+          (captured && (captured.agentId !== admittedComputer.agentId ||
+            captured.workspaceId !== admittedComputer.workspaceId))) {
         throw new Error("Computer control changed or is paused. Wait for the user to return control, then observe the current state before acting.");
       }
     };
@@ -191,6 +199,7 @@ export function createDesktopToolExecutor(
     if (toolName === "cloud-browser-action") {
       return runHostedBrowserAction(gate, approval, parsed, options);
     }
+    checkComputerAuthority();
     const result = await runOnDesktop(approval, parsed, options, undefined, admittedComputer?.generation);
     checkComputerAuthority();
     checkConnectorAccess();

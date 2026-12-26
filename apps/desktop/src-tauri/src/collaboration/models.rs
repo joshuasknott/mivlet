@@ -127,6 +127,11 @@ pub struct WorkAttachment {
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct Work {
+    #[serde(
+        default,
+        skip_serializing_if = "crate::computer_preference::ComputerPreference::legacy"
+    )]
+    pub computer: crate::computer_preference::ComputerPreference,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hosted_task: Option<crate::hosted_tasks::models::Execution>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

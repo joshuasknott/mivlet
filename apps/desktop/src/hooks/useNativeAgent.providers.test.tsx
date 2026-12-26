@@ -366,6 +366,7 @@ describe("native agent providers", () => {
     const executor = createDesktopToolExecutor(gate, {
       onExecuting: (approval, tool) => markExecuting(approval.id, tool),
       localComputer: {
+        computerId: "local-a",
         workspaceId: "workspace-test",
         agentId: "agent-test",
         ready: true,

@@ -158,6 +158,7 @@ it("Drive uploads bind the saved computer and display the native file details", 
   });
   const wrapper = buildToolApproval("Claude", "connector-action", args);
   const computer = {
+    computerId: "local-a",
     workspaceId: "w",
     agentId: "a",
     generation: 7,
@@ -216,6 +217,7 @@ it.each(["generation", "agent", "takeover", "cancel"])(
     });
     const wrapper = buildToolApproval("Claude", "connector-action", args);
     let computer = {
+      computerId: "local-a",
       workspaceId: "w",
       agentId: "a",
       generation: 7,
