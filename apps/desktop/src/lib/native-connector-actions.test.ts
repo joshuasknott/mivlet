@@ -158,6 +158,7 @@ it("Drive uploads bind the saved computer and display the native file details", 
   });
   const wrapper = buildToolApproval("Claude", "connector-action", args);
   const computer = {
+    computerId: "local-a",
     workspaceId: "w",
     agentId: "a",
     generation: 7,
@@ -206,7 +207,7 @@ it("Drive uploads bind the saved computer and display the native file details", 
   );
 });
 
-it.each(["generation", "agent", "takeover", "cancel"])(
+it.each(["generation", "agent", "takeover", "cancel", "computer", "missing"])(
   "Drive upload fails closed on %s during approval",
   async (change) => {
     const args = JSON.stringify({
@@ -216,16 +217,20 @@ it.each(["generation", "agent", "takeover", "cancel"])(
     });
     const wrapper = buildToolApproval("Claude", "connector-action", args);
     let computer = {
+      computerId: "local-a",
       workspaceId: "w",
       agentId: "a",
       generation: 7,
       ready: true,
       controller: "agent" as "agent" | "human",
     };
+    let missing = false;
     let cancelled = false;
     const execute = createDesktopToolExecutor(
       {
         waitForDecision: async () => {
+          if (change === "missing") missing = true;
+          if (change === "computer") computer = { ...computer, computerId: "local-b" };
           if (change === "generation")
             computer = { ...computer, generation: 8 };
           if (change === "agent") computer = { ...computer, agentId: "other" };
@@ -238,7 +243,8 @@ it.each(["generation", "agent", "takeover", "cancel"])(
       {
         workspaceId: "w",
         connectorIds: ["google-drive"],
-        localComputerCurrent: () => computer,
+        localComputer: computer,
+        localComputerCurrent: () => missing ? undefined : computer,
         shouldCancel: () => cancelled,
         queueApproval: vi.fn(),
       },

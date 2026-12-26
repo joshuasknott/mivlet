@@ -152,15 +152,7 @@ export function ActiveWorkspace({
     };
   }, [service, priorClose]);
   useEffect(() => {
-    for (const session of state.sessions) {
-      const profile = runtime.agents.find(
-        (entry) => entry.id === session.work.agentId,
-      );
-      if (!profile || (!session.work.schedule && profile.modelId !== session.work.modelOptionId)) {
-        session.cancelled = true;
-        void session.cancel?.().catch((error) => service.report(error));
-      }
-    }
+    service.reconcileProfiles(runtime.agents);
     void runtime
       .flushSnapshot()
       .then(() => service.refresh())

@@ -1,3 +1,4 @@
+import { usesLocalComputer } from "@mivlet/protocol";
 import type { CollaborationCommand, CollaborationSnapshot } from "@mivlet/protocol";
 import { editableQueue } from "../lib/work-queue";
 
@@ -25,7 +26,7 @@ export async function steerQueued(
     ? editableQueue(refreshed.work, source.conversationId)
     : [];
   if (
-    !source ||
+    !source || !usesLocalComputer(source) ||
     !queue.some((work) => work.id === id && work.generation === expectedGeneration)
   ) {
     throw new Error("This queued request changed. Refresh before steering it.");
@@ -73,7 +74,7 @@ export async function steerQueued(
 
   const targets = refreshed.work.filter(
     (work) =>
-      work.id !== id &&
+      work.id !== id && usesLocalComputer(work) &&
       work.conversationId === source!.conversationId &&
       work.agentId === source!.agentId &&
       work.status === "running" &&
@@ -96,7 +97,7 @@ export async function steerQueued(
     held: true,
   });
   source = held.work.find((work) => work.id === id);
-  if (!source || source.status !== "queued" || !source.queue?.held) {
+  if (!source || !usesLocalComputer(source) || source.status !== "queued" || !source.queue?.held) {
     throw new Error("The queued request could not be held before live delivery. Inspect its current state.");
   }
   let delivered: CollaborationSnapshot;

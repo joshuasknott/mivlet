@@ -742,6 +742,8 @@ fn normalize_runtime_agents(
             })
             .unwrap_or_else(|| format!("blob-v1:{id}"));
         normalized.push(MivletAgentProfile {
+            computer: agent.computer,
+            computer_preference_error: agent.computer_preference_error,
             id,
             name,
             notifications_enabled: agent.notifications_enabled,

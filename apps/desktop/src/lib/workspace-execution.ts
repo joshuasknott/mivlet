@@ -1,3 +1,4 @@
+import { usesLocalComputer } from "@mivlet/protocol";
 import type {
   BackendProvider,
   CollaborationCommand,
@@ -147,6 +148,26 @@ export class WorkspaceExecution {
       finish: (result: ScheduledWorkResult) => void;
     }
   >();
+  private revoke(session: ExecutionSession) {
+    if (session.cancelled) return;
+    session.cancelled = true;
+    this.approvals.release(session.key);
+    void session.cancel?.().catch((error) => this.report(error));
+  }
+  reconcileProfiles(profiles: MivletAgentProfile[]) {
+    for (const session of this.state.sessions) {
+      const profile = profiles.find((agent) => agent.id === session.work.agentId);
+      if (!profile || !usesLocalComputer(profile) ||
+          (!session.work.schedule && profile.modelId !== session.work.modelOptionId)) {
+        this.revoke(session);
+      }
+    }
+  }
+  private localRoute(work: CollaborationWorkItem, data = this.state.data) {
+    return work.workspaceId === this.workspaceId && usesLocalComputer(work) &&
+      (work.rootId === work.id || data.work.some(root =>
+        root.id === work.rootId && root.workspaceId === this.workspaceId && usesLocalComputer(root)));
+  }
   private disposed = false;
   private closing: Promise<void> | null = null;
   constructor(
@@ -280,15 +301,7 @@ export class WorkspaceExecution {
         void cancel().catch((error) => this.report(error));
     }
     for (const session of this.state.sessions) {
-      const current = data.work.find((work) => work.id === session.work.id);
-      if (
-        !current ||
-        current.generation !== session.work.generation ||
-        !activeWork(current)
-      ) {
-        session.cancelled = true;
-        void session.cancel?.().catch((error) => this.report(error));
-      }
+      if (!this.current(session, data)) this.revoke(session);
     }
     this.emit({
       data: {
@@ -373,6 +386,12 @@ export class WorkspaceExecution {
       throw error;
     }
   }
+  private failAdmission({ id, generation }: CollaborationWorkItem, reason: string) {
+    this.stopping.add(id);
+    void this.command({ action: "work-status", id, generation, status: "failed", reason })
+      .catch(error => this.report(error))
+      .finally(() => this.stopping.delete(id));
+  }
   /** Conservative app limits; native providers and the computer lease still arbitrate resources. */
   admit(
     profiles: MivletAgentProfile[],
@@ -412,19 +431,11 @@ export class WorkspaceExecution {
           provider.id === model?.providerId &&
           provider.authState === "connected",
       );
-      if (!profile || !model || !provider) {
-        this.stopping.add(work.id);
-        void this.command({
-          action: "work-status",
-          id: work.id,
-          generation: work.generation,
-          status: "failed",
-          reason: !profile
-            ? "This teammate was removed. Choose a current participant."
-            : "The saved provider or model is unavailable. Reconnect it and explicitly continue.",
-        })
-          .catch((error) => this.report(error))
-          .finally(() => this.stopping.delete(work.id));
+      if (work.workspaceId !== this.workspaceId) continue;
+      const blocked = !this.localRoute(work) || (profile && !usesLocalComputer(profile));
+      if (!profile || !model || !provider || blocked) {
+        this.failAdmission(work, blocked ? "Instabox Work is unavailable."
+          : !profile ? "This teammate was removed." : "Reconnect the saved provider or model before continuing.");
         continue;
       }
       const limit =
@@ -457,17 +468,7 @@ export class WorkspaceExecution {
         root.turnCount >= root.maxTurns ||
         root.tokenUsage >= root.maxTokens
       ) {
-        this.stopping.add(work.id);
-        void this.command({
-          action: "work-status",
-          id: work.id,
-          generation: work.generation,
-          status: "failed",
-          reason:
-            "The exchange reached its turn or usage budget. Review saved results before explicitly continuing.",
-        })
-          .catch((error) => this.report(error))
-          .finally(() => this.stopping.delete(work.id));
+        this.failAdmission(work, "Turn or usage limit reached. Review results before continuing.");
         continue;
       }
       sessions.push({
@@ -508,8 +509,8 @@ export class WorkspaceExecution {
     session.approvalIds.add(id);
     this.emit();
   }
-  current(session: ExecutionSession) {
-    const work = this.state.data.work.find(
+  current(session: ExecutionSession, data = this.state.data) {
+    const work = data.work.find(
       (work) => work.id === session.work.id,
     );
     return (
@@ -517,7 +518,9 @@ export class WorkspaceExecution {
       !session.cancelled &&
       !this.stopping.has(session.work.id) &&
       Boolean(
-        work && work.generation === session.work.generation && activeWork(work),
+        work && work.agentId === session.work.agentId &&
+          work.generation === session.work.generation && activeWork(work) &&
+          work.rootId === session.work.rootId && this.localRoute(work, data) && usesLocalComputer(session.profile),
       )
     );
   }
@@ -691,7 +694,10 @@ export class WorkspaceExecution {
     const sessions = this.state.sessions.filter((session) =>
       affected.has(session.work.id),
     );
-    for (const session of sessions) session.cancelled = true;
+    for (const session of sessions) {
+      session.cancelled = true;
+      this.approvals.release(session.key);
+    }
     this.emit();
     // Freeze streams and revoke computer control immediately, then flush the
     // already accepted checkpoint before invalidating native generations.
@@ -726,7 +732,10 @@ export class WorkspaceExecution {
       expectedGeneration: work.generation,
     }));
     for (const { id } of targets) this.stopping.add(id);
-    for (const session of this.state.sessions) session.cancelled = true;
+    for (const session of this.state.sessions) {
+      session.cancelled = true;
+      this.approvals.release(session.key);
+    }
     const nativeStop = (async () => {
       for (const target of targets) {
         try {

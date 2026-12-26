@@ -21,6 +21,18 @@ pub(super) fn admit(
             ))
         };
     }
+    if let Some(source_id) = event.strip_prefix("queued-steer:") {
+        let source = ctx.item(source_id)?;
+        if !source.computer.local()
+            || source.agent_id != item.agent_id
+            || source.conversation_id != item.conversation_id
+            || source.status != WorkStatus::Queued
+            || !source.queue.as_ref().is_some_and(|queue| queue.held)
+            || source.user_request.trim() != text
+        {
+            return Err(invalid("The queued source changed before steering."));
+        }
+    }
     if item.status != WorkStatus::Running
         || item.execution_owner.is_some()
         || !item.model_option_id.starts_with("codex::")

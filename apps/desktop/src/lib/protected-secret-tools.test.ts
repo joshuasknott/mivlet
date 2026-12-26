@@ -8,7 +8,7 @@ const native = vi.hoisted(() => ({ execute: vi.fn() }));
 vi.mock("../runtime/domains/tools", () => ({ executeRuntimeToolCall: native.execute }));
 const provider = { backendType: "codex-app-server", authState: "connected", capabilities: ["tool-requests"] } as BackendProvider;
 const model = { id: "model", label: "Model", available: true };
-const computer = { ready: true, controller: "agent" as const, generation: 7, workspaceId: "default", agentId: "agent" };
+const computer = { computerId: "local-a", ready: true, controller: "agent" as const, generation: 7, workspaceId: "default", agentId: "agent" };
 const args = JSON.stringify({ label: "Release signing key", reason: "Verify release events", consumer: "webhook-signing-key", purpose: "verify-webhook-signature", targetId: "release" });
 
 describe("protected request invocation", () => {

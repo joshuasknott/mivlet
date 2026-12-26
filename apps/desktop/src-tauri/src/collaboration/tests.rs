@@ -2672,3 +2672,57 @@ fn roadmap_second_account_cannot_resolve_or_mutate_chats() {
         })
         .unwrap();
 }
+
+#[test]
+fn instabox_profile_and_restored_work_cannot_acquire_local_authority() {
+    let remote = serde_json::from_value::<crate::computer_preference::ComputerPreference>(
+        json!({"kind":"instabox","machineId":"vm-123","connectionRevision":5}),
+    )
+    .unwrap();
+    let mut agents = profiles();
+    agents[0].computer = remote.clone();
+    let database = store();
+    fixture_with_profiles(&database, agents, |ctx| {
+        let room = chats::open_main(ctx, "lead")?;
+        assert!(work::start(
+            ctx,
+            "remote".into(),
+            room.id,
+            "lead".into(),
+            "Fixture".into(),
+            false,
+            None,
+            None
+        )
+        .is_err());
+        assert!(ctx.all_work()?.is_empty());
+        Ok(())
+    });
+    fixture(&database, |ctx| {
+        let room = chats::open_main(ctx, "lead")?;
+        work::start(
+            ctx,
+            "saved".into(),
+            room.id,
+            "lead".into(),
+            "Fixture".into(),
+            false,
+            None,
+            None,
+        )?;
+        let mut item = ctx.item("saved")?;
+        assert_eq!(
+            item.computer,
+            crate::computer_preference::ComputerPreference::Local
+        );
+        item.computer = remote;
+        ctx.work(&item)?;
+        assert!(work::current(ctx, &item.id, item.generation, None).is_err());
+        assert!(commands::continuation_context(ctx, &item).is_err());
+        work::reconcile_profiles(ctx)?;
+        let updated = ctx.item("saved")?;
+        assert!(!updated.status.active());
+        assert!(updated.generation > item.generation);
+        Ok(())
+    });
+}

@@ -7,6 +7,7 @@ export interface DesktopToolExecutorOptions {
   connectorAccountCurrent?: (connectorId: string) => string | undefined;
   workspaceId?: string;
   localComputer?: {
+    computerId?: string;
     workspaceId: string;
     agentId: string;
     ready: boolean;
@@ -30,4 +31,9 @@ export interface DesktopToolExecutorOptions {
     argumentsJson: string
   ) => void;
   onHostedBrowserSnapshot?: (snapshot: HostedBrowserSnapshot) => void;
+}
+
+/** An empty live read revokes the captured snapshot. */
+export function currentComputer(options: DesktopToolExecutorOptions) {
+  return options.localComputerCurrent ? options.localComputerCurrent() : options.localComputer;
 }

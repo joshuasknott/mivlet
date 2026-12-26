@@ -144,6 +144,7 @@ pub(super) fn prepare(
 ) -> Result<(Continuation, CapturedWorkContext)> {
     let room = ctx.room(&input.conversation_id)?;
     let agent = profile(ctx.profiles, &input.agent_id)?;
+    work::require_local(agent, None)?;
     if room.archived
         || !room
             .participants

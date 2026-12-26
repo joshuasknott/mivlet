@@ -1,3 +1,4 @@
+import { usesLocalComputer, type AgentComputerPreference } from "@mivlet/protocol";
 import { beforeEach, describe, expect, it } from "vitest";
 import { defaultShellState } from "../hooks/shell-runtime/defaults";
 import { STORAGE_KEY } from "./constants";
@@ -122,5 +123,32 @@ describe("conversation shell persistence", () => {
     expect(
       shellStateFromRuntimeSnapshot(snapshot, defaultShellState).onboardingVersion,
     ).toBe(0);
+  });
+});
+
+describe("computer preference portability", () => {
+  const remote = { kind: "instabox", machineId: "vm-123", connectionRevision: 7 } as const;
+  it.each([null, {}, { kind: "unknown" }, { kind: "local", hostId: "other" },
+    { ...remote, connectionRevision: 0 }, { ...remote, connectionRevision: 1.5 },
+    { ...remote, machineId: "same name" }, { ...remote, grant: "foreign" },
+  ])("quarantines malformed or device-bound data on both write paths %#", raw => {
+    const profile = { ...defaultShellState.agents![0], computer: raw as AgentComputerPreference };
+    const state = { ...defaultShellState, agents: [profile] };
+    persistShellState(state);
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!).agents[0].computer).toEqual({ kind: "invalid" });
+    const snapshot = shellStateToRuntimeSnapshot(state);
+    expect(snapshot.agents![0].computer).toEqual({ kind: "invalid" });
+    expect(usesLocalComputer(shellStateFromRuntimeSnapshot(snapshot, defaultShellState).agents![0])).toBe(false);
+  });
+
+  it("copies exact identifiers without granting access on restore", () => {
+    const profile = { ...defaultShellState.agents![0], computer: remote };
+    const snapshot = shellStateToRuntimeSnapshot({ ...defaultShellState, agents: [profile] });
+    const restored = shellStateFromRuntimeSnapshot(snapshot, defaultShellState).agents![0];
+    expect(restored.computer).toEqual(remote);
+    expect(restored.computer).not.toBe(remote);
+    expect(usesLocalComputer(restored)).toBe(false);
+    expect(usesLocalComputer({})).toBe(true);
+    expect(usesLocalComputer({ computer: { kind: "local" } })).toBe(true);
   });
 });

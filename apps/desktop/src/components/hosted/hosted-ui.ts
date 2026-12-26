@@ -1,9 +1,14 @@
-import type { ApprovalRequest, ApprovalResolutionResponse, HostedTextProviderId } from "@mivlet/protocol";
+import { withPromiseTimeout } from "../../lib/promise-timeout";
+import type { ApprovalRequest, ApprovalResolutionRequest, ApprovalResolutionResponse, HostedTextProviderId } from "@mivlet/protocol";
 import { getActiveRuntimeDataScope } from "../../runtime-scope";
 
 export const hostedProviderLabels: Record<HostedTextProviderId, string> = {
   openai: "OpenAI", anthropic: "Anthropic", gemini: "Gemini", xai: "xAI", deepseek: "DeepSeek",
 };
+
+export function hostedDecision(request: ApprovalRequest, confirmationText: string): ApprovalResolutionRequest {
+  return { request, decision: "once", decidedAt: new Date().toISOString(), ...(confirmationText ? { confirmationText } : {}) };
+}
 
 /** Both cloud admission and local import require this exact one-time record. */
 export function matchesHostedApproval(request: ApprovalRequest, recorded: ApprovalResolutionResponse | null): boolean {
@@ -26,4 +31,6 @@ export function hostedScopeKey() {
 }
 
 /** A lost reply requires an authoritative reread, never an automatic mutation retry. */
-export const hostedRequestTimeout = [15_000, "The cloud service did not respond. Refresh status before trying another action."] as const;
+export function boundedHostedRequest<T>(request: Promise<T>) {
+  return withPromiseTimeout(request, 15_000, "The cloud service did not respond. Refresh status before trying another action.");
+}

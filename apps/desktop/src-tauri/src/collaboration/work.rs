@@ -2,6 +2,18 @@ use super::*;
 use crate::store::repos::{execution_attempt, message, thread};
 use sha2::{Digest, Sha256};
 
+pub(super) fn require_local(agent: &MivletAgentProfile, item: Option<&Work>) -> Result<()> {
+    if !agent.computer.local()
+        || agent.computer_preference_error.is_some()
+        || item.is_some_and(|work| !work.computer.local())
+    {
+        return Err(invalid(
+            "This computer selection cannot run Work here. Instabox execution is unavailable.",
+        ));
+    }
+    Ok(())
+}
+
 fn permission_mode(agent: &MivletAgentProfile) -> &'static str {
     match agent.permission_label.as_str() {
         "Work Freely" => "full-access",
@@ -151,7 +163,7 @@ pub(super) fn start_for_recipients_with_parent(
                 "Each workspace recipient can be included only once.",
             ));
         }
-        profile(ctx.profiles, agent_id)?;
+        require_local(profile(ctx.profiles, agent_id)?, None)?;
     }
     if let Some(existing) =
         repo::get::<Work>(ctx.conn, ctx.store, &ctx.scope.private, Kind::Work, &key)?
@@ -180,10 +192,13 @@ pub(super) fn start_for_recipients_with_parent(
                         &child_id,
                     )?;
                     Ok::<bool, StoreError>(child.is_some_and(|child| {
-                        child.agent_id == *agent_id && child.user_request == prompt
+                        child.computer.local()
+                            && child.agent_id == *agent_id
+                            && child.user_request == prompt
                     }))
                 })?;
-        return if existing.parent_id.is_none()
+        return if existing.computer.local()
+            && existing.parent_id.is_none()
             && existing.conversation_id == room_id
             && existing.agent_id == recipient_ids[0]
             && existing.user_request == prompt
@@ -334,6 +349,7 @@ fn new_work_with_parent(
         ));
     }
     let agent = profile(ctx.profiles, &agent_id)?;
+    require_local(agent, None)?;
     let outside_project_team = if let Some(project) = &room.project_id {
         let team = ctx.project_team(project)?;
         let outside = !team.participant_ids.contains(&agent_id);
@@ -360,6 +376,7 @@ fn new_work_with_parent(
         super::context::narrow_workspace_context(captured_context.as_mut().unwrap())?;
     }
     Ok(Work {
+        computer: crate::computer_preference::ComputerPreference::Local,
         hosted_task: None,
         repository_binding: crate::local_computer::coding::capture_work_repository(
             ctx.scope.data.workspace_id(),
@@ -477,6 +494,7 @@ fn current_in(
         ));
     }
     let agent = profile(ctx.profiles, &item.agent_id)?;
+    require_local(agent, Some(&item))?;
     if item.schedule.is_none() && agent.model_id != item.model_option_id {
         return Err(invalid(
             "The agent's model changed. Continue using its current model.",
@@ -498,6 +516,11 @@ fn current_in(
         }
     }
     let root = ctx.item(&item.root_id)?;
+    if !root.computer.local() {
+        return Err(invalid(
+            "The parent request requires an unavailable computer.",
+        ));
+    }
     crate::mcp_server::repository::check_work(
         ctx.conn,
         ctx.store,
@@ -1318,11 +1341,13 @@ pub(super) fn verify_attachment_files(
 pub(super) fn reconcile_profiles(ctx: &Context<'_>) -> Result<()> {
     for item in ctx.all_work()? {
         if item.status.active()
-            && (profile(ctx.profiles, &item.agent_id).is_err()
+            && (profile(ctx.profiles, &item.agent_id)
+                .and_then(|agent| require_local(agent, Some(&item)))
+                .is_err()
                 || (item.schedule.is_none()
                     && profile(ctx.profiles, &item.agent_id)?.model_id != item.model_option_id))
         {
-            invalidate_descendants(ctx, &item.id, "The agent was removed or its model changed. Inspect prior results before continuing with a current teammate.", WorkStatus::AwaitingUser)?;
+            invalidate_descendants(ctx, &item.id, "The agent, model or computer selection is unavailable. Inspect prior results before continuing with a current teammate.", WorkStatus::AwaitingUser)?;
         }
     }
     wake_waiters(ctx)

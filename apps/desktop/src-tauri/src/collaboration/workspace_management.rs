@@ -276,6 +276,8 @@ fn default_profile(
     model_id: String,
 ) -> MivletAgentProfile {
     MivletAgentProfile {
+        computer: Default::default(),
+        computer_preference_error: None,
         id: id.clone(),
         name,
         instructions,

@@ -1,3 +1,4 @@
+import { buildToolApproval } from "@mivlet/connectors/native-api/approvals";
 import { describe, expect, it, vi } from "vitest";
 import type {
   BackendProvider,
@@ -899,6 +900,7 @@ describe("workspace execution (deterministic fixtures, no live provider)", () =>
 
   it("guards attachments, outcome goals, and a missing foreground target", async () => {
     const cases: Array<[string, Partial<CollaborationWorkItem>, string]> = [
+      ["remote", { computer: { kind: "instabox", machineId: "vm-123", connectionRevision: 2 } }, "changed"],
       ["attachments", { attachments: [{ id: "file", name: "brief.txt", mimeType: "text/plain", sizeBytes: 4, availability: "transient" }] }, "without attachments"],
       ["outcome goal", { outcomeGoal: { objective: "Ship", successCriteria: "Published", status: "active" } }, "outcome goal"],
     ];
@@ -921,4 +923,95 @@ describe("workspace execution (deterministic fixtures, no live provider)", () =>
     ]);
     expect(command.mock.calls.filter(([, input]) => input.action === "live-steer-work")).toHaveLength(1);
   });
+});
+
+describe("Instabox Work isolation", () => {
+  const computer = { kind: "instabox", machineId: "vm-123", connectionRevision: 4 } as const;
+  it.each(["work", "profile", "draft-error", "parent"])(
+    "refuses %s on another device before any worker can start", async source => {
+      const work = fixtureWork("a", "a", source === "work" ? { computer }
+        : source === "parent" ? { rootId: "b", parentId: "b" } : {});
+      const { service, command } = fixture(source === "parent"
+        ? [fixtureWork("b", "b", { computer, status: "waiting" }), work] : [work]);
+      await service.refresh();
+      const profile: MivletAgentProfile = { ...agents[0],
+        ...(source === "profile" ? { computer } : {}),
+        ...(source === "draft-error" ? { computerPreferenceError: "invalid" } : {}),
+      };
+      service.admit([profile], models, [provider], "full-access");
+      expect(service.getSnapshot().sessions).toHaveLength(0);
+      await vi.waitFor(() => expect(command).toHaveBeenCalledWith("fixture",
+        expect.objectContaining({ action: "work-status", id: "a", status: "failed" })));
+    },
+  );
+
+  it("drops a pending local write on selection change and transfers no grant to a second installation", async () => {
+    const work = fixtureWork("a");
+    const first = fixture([work]);
+    await first.service.refresh();
+    first.service.admit(agents, models, [provider], "full-access");
+    const [session] = first.service.getSnapshot().sessions;
+    const gate = first.service.approvals.acquire(session.key);
+    const approval = buildToolApproval("Codex", "write-file", '{"path":"test.txt","content":"fixture"}');
+    expect(gate.register(approval)).toBe(true);
+    const pending = gate.waitForDecision(approval);
+    first.service.reconcileProfiles([{ ...agents[0], computer }]);
+    first.service.approvals.resolveGrant(approval.id);
+    await expect(pending).rejects.toThrow("cancelled");
+    const second = fixture([JSON.parse(JSON.stringify(work))]);
+    await second.service.refresh();
+    second.service.admit(agents, models, [provider], "full-access");
+    const [local] = second.service.getSnapshot().sessions;
+    expect(second.service.current(local)).toBe(true);
+    const fresh = second.service.approvals.acquire(local.key);
+    expect(fresh.hasPending(approval.id)).toBe(false);
+    expect(fresh.register(approval)).toBe(true);
+    const decision = fresh.waitForDecision(approval);
+    first.service.approvals.resolveGrant(approval.id);
+    expect(fresh.hasPending(approval.id)).toBe(true);
+    second.service.approvals.resolveDeny(approval.id);
+    await expect(decision).resolves.toBe("denied");
+  });
+
+  it.each(["stop", "dispose"])("cancels pending approvals synchronously on %s", async action => {
+    const { service } = fixture([fixtureWork("a")]);
+    await service.refresh();
+    service.admit(agents, models, [provider], "trusted-scope");
+    const [session] = service.getSnapshot().sessions;
+    const cancel = vi.spyOn(service.approvals.acquire(session.key), "cancelPending");
+    const done = action === "stop" ? service.stop("a") : service.dispose();
+    expect(cancel).toHaveBeenCalledOnce();
+    expect(service.current(session)).toBe(false);
+    await done;
+    expect(service.current(session)).toBe(false);
+  });
+
+  it.each(["profile", "computer", "workspace", "agent", "generation"])(
+    "revokes a live session once on %s change and rejects late results", async change => {
+      const work = fixtureWork("a", "a", { computer: { kind: "local" } });
+      const { service, update } = fixture([work]);
+      await service.refresh();
+      service.admit(agents, models, [provider], "full-access");
+      const [session] = service.getSnapshot().sessions;
+      expect(service.current(session)).toBe(true);
+      session.cancel = vi.fn(async () => undefined);
+      const gate = service.approvals.acquire(session.key);
+      const cancel = vi.spyOn(gate, "cancelPending");
+      if (change === "profile") {
+        service.reconcileProfiles([{ ...agents[0], computer }]);
+      } else {
+        update([{ ...work, ...(change === "computer" ? { computer }
+          : change === "workspace" ? { workspaceId: "elsewhere" }
+          : change === "agent" ? { agentId: "same-name-other-id" } : { generation: 2 }) }]);
+        await service.refresh();
+      }
+      expect(cancel).toHaveBeenCalledOnce();
+      expect(session.cancel).toHaveBeenCalledOnce();
+      update([work]);
+      await service.refresh();
+      service.admit(agents, models, [provider], "full-access");
+      expect(service.current(session)).toBe(false);
+      expect(service.approvals.acquire(session.key)).not.toBe(gate);
+    },
+  );
 });
