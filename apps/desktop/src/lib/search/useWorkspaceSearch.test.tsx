@@ -112,6 +112,26 @@ describe("useWorkspaceSearch", () => {
     expect(mocks.searchWorkspace).toHaveBeenCalledTimes(2);
   });
 
+  it("distinguishes numeric and string revisions before a new page settles", async () => {
+    const next = deferred<SearchResponse>();
+    mocks.searchWorkspace
+      .mockResolvedValueOnce(response([makeResult("old", "Old")], "1"))
+      .mockReturnValueOnce(next.promise);
+    const { result, rerender } = renderHook(
+      (dataRevision: number | string) =>
+        useWorkspaceSearch({ workspaceId: "ws", dataRevision, debounceMs: 0 }),
+      { initialProps: 1 as number | string },
+    );
+    act(() => result.current.setQuery("aurora"));
+    await waitFor(() => expect(result.current.hasMore).toBe(true));
+    rerender("1");
+    expect(result.current.results).toEqual([]);
+    expect(result.current.hasMore).toBe(false);
+    expect(result.current.loading).toBe(true);
+    await act(async () => next.resolve(response([makeResult("new", "New")])));
+    expect(result.current.results[0]?.reference.id).toBe("new");
+  });
+
   it("ignores a stale response after a newer query", async () => {
     const first = deferred<SearchResponse>();
     const second = deferred<SearchResponse>();

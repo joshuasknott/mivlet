@@ -14,7 +14,34 @@ vi.mock("./native-mcp-client", () => ({ McpClient }));
 describe("computer authority across approvals", () => {
   const args = '{"path":"report.txt","content":"draft"}';
   const approval = () => buildToolApproval("Mivlet", "write-file", args);
-  const computer = () => ({ workspaceId: "workspace-a", agentId: "agent-a", ready: true, generation: 4, controller: "agent" as const });
+  const computer = () => ({ computerId: "local-a", workspaceId: "workspace-a", agentId: "agent-a", ready: true, generation: 4, controller: "agent" as const });
+  it.each(["missing", "changed", "blank"])("rejects a %s computer after approval even with a ready snapshot", async change => {
+    runtime.executeTool.mockClear();
+    let current: ReturnType<typeof computer> | undefined = computer();
+    const execute = createDesktopToolExecutor({ waitForDecision: async () => {
+      current = change === "missing" ? undefined :
+        { ...computer(), computerId: change === "blank" ? "" : "local-b" };
+      return "granted";
+    } }, { localComputer: computer(), localComputerCurrent: () => current });
+    await expect(execute(approval(), args)).rejects.toThrow("control changed");
+    expect(runtime.executeTool).not.toHaveBeenCalled();
+  });
+
+  it.each(["write-file", "workspace-run", "repository-checkpoint-capture", "request-secret"])(
+    "refuses %s without a live computer before startup or approval", async tool => {
+      runtime.executeTool.mockClear();
+      const queueApproval = vi.fn();
+      const prepareLocalComputer = vi.fn();
+      const execute = createDesktopToolExecutor({ waitForDecision: async () => "granted" }, {
+        localComputer: computer(), localComputerCurrent: () => undefined, queueApproval, prepareLocalComputer,
+      });
+      await expect(execute(buildToolApproval("Mivlet", tool, args), args)).rejects.toThrow("control changed");
+      expect(queueApproval).not.toHaveBeenCalled();
+      expect(prepareLocalComputer).not.toHaveBeenCalled();
+      expect(runtime.executeTool).not.toHaveBeenCalled();
+    },
+  );
+
   it("prepares a new computer before binding the exact tool approval", async () => {
     runtime.executeTool.mockResolvedValue({ ok: true, output: "Saved" });
     const current = { ...computer(), ready: false };
@@ -251,6 +278,36 @@ class SemanticMcpTransport {
 describe("hosted computer shell execution", () => {
   beforeEach(() => vi.clearAllMocks());
 
+  it.each(["prepare", "approval", "result"])("fences hosted execution after cancellation during %s", async phase => {
+    const args = JSON.stringify({ command: "pwd", location: "hosted" });
+    const source = buildToolApproval("Mivlet", "run-shell", args);
+    const exact = { ...source, id: "fixture-hosted" };
+    let cancelled = false;
+    runtime.prepareHosted.mockImplementationOnce(async () => {
+      cancelled = phase === "prepare";
+      return { approval: exact, proposal: {} };
+    });
+    runtime.launchHosted.mockImplementation(async () => {
+      cancelled = true;
+      return { lifecycle: "completed", exitCode: 0, stdout: "late" };
+    });
+    const queueApproval = vi.fn();
+    const execute = createDesktopToolExecutor({
+      waitForDecision: async request => {
+        if (request.id === exact.id) cancelled = phase === "approval";
+        return "granted";
+      },
+    }, {
+      shouldCancel: () => cancelled,
+      hostedComputer: { workspaceId: "workspace-a", deviceId: "device-a", agentId: "agent-a", ready: true },
+      queueApproval,
+    });
+    await expect(execute(source, args)).rejects.toThrow("cancelled");
+    expect(queueApproval).toHaveBeenCalledTimes(phase === "prepare" ? 0 : 1);
+    expect(runtime.launchHosted).toHaveBeenCalledTimes(phase === "result" ? 1 : 0);
+    expect(runtime.executeTool).not.toHaveBeenCalled();
+  });
+
   it("requires a distinct cloud confirmation and returns bounded remote output", async () => {
     const sourceApproval: ApprovalRequest = {
       id: "native-run-cloud-shell",
@@ -339,7 +396,7 @@ describe("local computer tool isolation", () => {
     providerCallCheck.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error("provider call cancelled"));
     const gate = { waitForDecision: vi.fn(async () => "granted" as const) };
     const executor = createDesktopToolExecutor(gate, { workspaceId: "workspace-local",
-      localComputer: { workspaceId: "workspace-local", agentId: "agent-research", ready: true, generation: 1, controller: "agent" } });
+      localComputer: { computerId: "local-opaque", workspaceId: "workspace-local", agentId: "agent-research", ready: true, generation: 1, controller: "agent" } });
     await expect(executor(approval, '{"path":"notes.txt"}')).rejects.toThrow("provider call cancelled");
     expect(gate.waitForDecision).toHaveBeenCalledOnce();
     expect(providerCallCheck).toHaveBeenCalledTimes(2);
@@ -362,7 +419,7 @@ describe("local computer tool isolation", () => {
     const gate = { waitForDecision: vi.fn(async () => "granted" as const) };
     const executor = createDesktopToolExecutor(gate, {
       workspaceId: "workspace-local",
-      localComputer: { workspaceId: "workspace-local", agentId: "agent-research", ready: true, generation: 1, controller: "agent" }
+      localComputer: { computerId: "local-opaque", workspaceId: "workspace-local", agentId: "agent-research", ready: true, generation: 1, controller: "agent" }
     });
     await expect(executor(shellApproval, JSON.stringify({ command: "pwd" }))).rejects.toThrow("explicitly configured hosted computer");
     expect(gate.waitForDecision).not.toHaveBeenCalled();
@@ -387,7 +444,7 @@ describe("local computer tool isolation", () => {
       { waitForDecision: async () => "granted" },
       {
         workspaceId: "workspace-local",
-        localComputer: { workspaceId: "workspace-local", agentId: "agent-research", ready: true, generation: 1, controller: "agent" }
+        localComputer: { computerId: "local-opaque", workspaceId: "workspace-local", agentId: "agent-research", ready: true, generation: 1, controller: "agent" }
       }
     );
 
@@ -423,7 +480,7 @@ describe("local computer tool isolation", () => {
     const gate = { waitForDecision: vi.fn(async () => "granted" as const) };
     const executor = createDesktopToolExecutor(gate, {
       workspaceId: "workspace-local",
-      localComputer: { workspaceId: "workspace-local", agentId: "agent-research", ready: true, generation: 1, controller: "agent" }
+      localComputer: { computerId: "local-opaque", workspaceId: "workspace-local", agentId: "agent-research", ready: true, generation: 1, controller: "agent" }
     });
 
     await expect(executor(browserApproval, JSON.stringify({})))

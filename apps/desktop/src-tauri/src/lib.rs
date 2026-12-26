@@ -25,6 +25,7 @@ mod codex_app_server;
 mod codex_images;
 mod collaboration;
 mod collaboration_connectors;
+mod computer_preference;
 #[cfg(windows)]
 mod connection_allowlist_probe;
 mod connector_api;

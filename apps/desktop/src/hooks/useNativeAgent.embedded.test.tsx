@@ -68,7 +68,7 @@ function fixture() {
   let approval: ApprovalRequest | undefined;
   const record = vi.fn(async (_entry: Parameters<DurableRunWriter["record"]>[0]) => { native.order.push("canonical"); });
   const execute = createDesktopToolExecutor(gate, {
-    localComputer: { workspaceId: "workspace-1", agentId: "agent-1", ready: true, generation: 1, controller: "agent" },
+    localComputer: { computerId: "local-a", workspaceId: "workspace-1", agentId: "agent-1", ready: true, generation: 1, controller: "agent" },
     queueApproval: proposed => { approval = proposed; gate.register(proposed); },
   });
   const hook = renderHook(() => useNativeAgent({

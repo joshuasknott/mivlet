@@ -5,14 +5,13 @@ import { Cloud } from "@phosphor-icons/react/dist/csr/Cloud";
 import { Clock } from "@phosphor-icons/react/dist/csr/Clock";
 import { FileText } from "@phosphor-icons/react/dist/csr/FileText";
 import { ShieldCheck } from "@phosphor-icons/react/dist/csr/ShieldCheck";
-import { withPromiseTimeout } from "../../lib/promise-timeout";
 import { ProviderIcon } from "../ProviderIcon";
 import { HostedConsentFrame, ApprovalConfirmation, useReviewExpiry } from "./HostedConsent";
 import { useHostedOperation } from "./useHostedOperation";
 import { resolveRuntimeApprovalRequest } from "../../runtime/domains/approvals";
 import { admitHostedTextTask, cancelHostedTextReview, listHostedProviders, prepareHostedCodingTask, prepareHostedPublicWebTask, prepareHostedTextTask, refreshHostedTextTask, stopHostedTextTask } from "../../runtime/domains/hosted-tasks";
 import { applyHostedRepositoryImport, listHostedRepositoryCandidates, reviewHostedRepositoryImport } from "../../runtime/domains/hosted-repositories";
-import { hostedRequestTimeout, matchesHostedApproval, hostedProviderLabels, hostedScopeKey } from "./hosted-ui";
+import { boundedHostedRequest, hostedDecision, matchesHostedApproval, hostedProviderLabels, hostedScopeKey } from "./hosted-ui";
 import { researchScopeFromPages } from "./hosted-research";
 import type { HostedCodingApi } from "./hosted-coding-api";
 import { emptyCodingSelection, prepareCodingSelection } from "./hosted-coding-selection";
@@ -48,7 +47,7 @@ function TaskControls({ item, onChanged, disabled = false, api = defaultApi }: H
     if (["prepare", "admit", "cancel"].includes(name)) {
       setUncertain(true);
       // A failed IPC may already have held/admitted the task. Reload only.
-      try { await withPromiseTimeout(onChanged(), ...hostedRequestTimeout); } catch { /* Retain the original outcome. */ }
+      try { await boundedHostedRequest(onChanged()); } catch { /* Retain the original outcome. */ }
     }
   });
   const latest = useRef(item); latest.current = item;
@@ -89,7 +88,7 @@ function TaskControls({ item, onChanged, disabled = false, api = defaultApi }: H
   const active = hosted && !["reconciled"].includes(hosted.phase);
   const canStart = item.status === "queued" && !item.parentId && item.rootId === item.id && item.runIds.length === 0 && !hosted;
   const loadConnections = () => run("connections", async () => {
-    const result = await withPromiseTimeout(api.list({ workspaceId: item.workspaceId, agentId: item.agentId }), ...hostedRequestTimeout);
+    const result = await boundedHostedRequest(api.list({ workspaceId: item.workspaceId, agentId: item.agentId }));
     if (current()) {
       const enabled = result.filter(connection => connection.enabled && connection.expiresAt > Date.now());
       setConnections(enabled);
@@ -98,28 +97,28 @@ function TaskControls({ item, onChanged, disabled = false, api = defaultApi }: H
   });
   const reload = () => run("refresh", async () => {
     const expected = review?.admission.binding ?? latest.current.hostedTask?.binding;
-    const result = await withPromiseTimeout(api.refresh(target()), ...hostedRequestTimeout);
+    const result = await boundedHostedRequest(api.refresh(target()));
     if (!current()) return;
     retainResult(result, expected);
-    await withPromiseTimeout(onChanged(), ...hostedRequestTimeout);
+    await boundedHostedRequest(onChanged());
     if (current()) { setUncertain(result.reconcileRequired); setReview(undefined); }
   });
   const cancel = () => run("cancel", async () => {
     const reviewId = review?.reviewId ?? hosted?.reviewId;
     if (!reviewId) throw new Error("Refresh this task to check its held review.");
     const expected = review?.admission.binding ?? latest.current.hostedTask?.binding;
-    const result = await withPromiseTimeout(api.cancel({ ...target(review?.workGeneration), reviewId }), ...hostedRequestTimeout);
+    const result = await boundedHostedRequest(api.cancel({ ...target(review?.workGeneration), reviewId }));
     if (!current()) return;
     retainResult(result, expected, true);
-    setReview(undefined); setAttempted(false); setUncertain(false); await withPromiseTimeout(onChanged(), ...hostedRequestTimeout);
+    setReview(undefined); setAttempted(false); setUncertain(false); await boundedHostedRequest(onChanged());
   });
   const stop = () => {
     if (stopPending.current || !current()) return;
     admissionCancelled.current = true;
     stopPending.current = true; setStopping(true);
     const expected = review?.admission.binding ?? latest.current.hostedTask?.binding;
-    void withPromiseTimeout(api.stop(target(Math.max(observedGeneration.current, latest.current.generation, review?.workGeneration ?? 0))), ...hostedRequestTimeout).then(async result => {
-      if (current()) { retainResult(result, expected, true); setReview(undefined); await withPromiseTimeout(onChanged(), ...hostedRequestTimeout); }
+    void boundedHostedRequest(api.stop(target(Math.max(observedGeneration.current, latest.current.generation, review?.workGeneration ?? 0)))).then(async result => {
+      if (current()) { retainResult(result, expected, true); setReview(undefined); await boundedHostedRequest(onChanged()); }
     }).catch(reason => { if (current()) setError(reason instanceof Error ? reason.message : "Stop outcome is unknown. Refresh cloud status."); })
       .finally(() => { stopPending.current = false; if (current()) setStopping(false); });
   };
@@ -136,7 +135,7 @@ function TaskControls({ item, onChanged, disabled = false, api = defaultApi }: H
         {research && <div className="cloud-panel-research-pages"><label>Starting pages<textarea value={startingPages} maxLength={8192} rows={3} spellCheck={false} autoComplete="off" aria-describedby={pagesHint} disabled={Boolean(pending) || disabled || uncertain && attempted} onChange={event => setStartingPages(event.target.value)} placeholder="https://example.com/releases" /></label><p id={pagesHint} className="cloud-panel-muted">Up to 4 public HTTPS pages, one per line. Only these websites; no sign-in or browser interaction.</p></div>}
         {coding && api.coding && <HostedCodingSelection candidates={candidates} value={selection} onChange={setSelection} disabled={Boolean(pending) || disabled || uncertain && attempted} onLoad={() => void run("files", async () => {
           const generation = latest.current.generation;
-          const result = await withPromiseTimeout(api.coding!.candidates(target(generation)), ...hostedRequestTimeout);
+          const result = await boundedHostedRequest(api.coding!.candidates(target(generation)));
           if (current() && generation === latest.current.generation) { setCandidates(result); setSelection(emptyCodingSelection()); }
         })} />}
         <label>Cloud API connection<select value={credential} disabled={Boolean(pending) || disabled || uncertain && attempted} onChange={event => setCredential(event.target.value)}>
@@ -151,9 +150,9 @@ function TaskControls({ item, onChanged, disabled = false, api = defaultApi }: H
           const request = { ...target(), credentialId: selected.credentialId, credentialRevision: selected.revision };
           const webScope = research ? researchScopeFromPages(startingPages) : undefined;
           const files = coding ? prepareCodingSelection(selection, candidates) : undefined;
-          const result = await withPromiseTimeout(files && api.coding ? api.coding.prepare({ ...request, mode: "offline-coding", ...files }) : webScope
+          const result = await boundedHostedRequest(files && api.coding ? api.coding.prepare({ ...request, mode: "offline-coding", ...files }) : webScope
             ? api.preparePublicWeb({ ...request, mode: "public-web-research", webScope })
-            : api.prepare(request), ...hostedRequestTimeout);
+            : api.prepare(request));
           if (!current()) return;
           const canonicalWork = assertHostedReview(latest.current, result, observedGeneration.current);
           const binding = result.admission.binding;
@@ -171,10 +170,10 @@ function TaskControls({ item, onChanged, disabled = false, api = defaultApi }: H
             || webScope && (binding.version !== 2 || binding.mode !== "public-web-research"
               || JSON.stringify(binding.webScope.allowedDomains) !== JSON.stringify(webScope.allowedDomains)
               || JSON.stringify(binding.webScope.initialUrls) !== JSON.stringify(webScope.initialUrls)))
-            throw new Error("The cloud review does not match this task. Refresh its recorded status.");
+            throw new Error("Review mismatch. Refresh cloud status.");
           observedGeneration.current = canonicalWork.generation;
           admissionCancelled.current = false;
-          setReview(result); setAttempted(false); setUncertain(false); await withPromiseTimeout(onChanged(), ...hostedRequestTimeout);
+          setReview(result); setAttempted(false); setUncertain(false); await boundedHostedRequest(onChanged());
         })}>Review cloud task</button>
       </> : <button type="button" className="button button-secondary" disabled={Boolean(pending) || disabled || !current()} onClick={() => void loadConnections()}><Cloud size={17} aria-hidden="true" /> Continue in cloud…</button>}
     </div>}
@@ -194,19 +193,19 @@ function TaskControls({ item, onChanged, disabled = false, api = defaultApi }: H
       // Consume the visible attempt before approval or IPC. Failed/lost replies
       // preserve the evidence sheet but never offer the old admission again.
       setAttempted(true);
-      const resolution: ApprovalResolutionRequest = { request: review.approval, decision: "once", decidedAt: new Date().toISOString(), ...(confirmationText ? { confirmationText } : {}) };
-      const recorded = await withPromiseTimeout(api.approve(resolution), ...hostedRequestTimeout);
+      const resolution = hostedDecision(review.approval, confirmationText);
+      const recorded = await boundedHostedRequest(api.approve(resolution));
       if (!current() || admissionCancelled.current) return;
-      if (blocked.current) throw new Error("This task is unavailable or stopping. Refresh its status before continuing.");
+      if (blocked.current) throw new Error("This task is unavailable or stopping. Refresh cloud status.");
       if (!matchesHostedApproval(review.approval, recorded))
-        throw new Error("A matching one-time native approval was not recorded. Refresh this task before continuing.");
+        throw new Error("A matching one-time native approval was not recorded. Refresh cloud status.");
       const latestWork = latest.current;
       if (latestWork.generation !== review.workGeneration && latestWork.generation + 1 !== review.workGeneration
         || latestWork.hostedTask && (latestWork.hostedTask.reviewId !== review.reviewId || latestWork.hostedTask.phase !== "review" || !sameHostedBinding(latestWork.hostedTask.binding, review.admission.binding)))
-        throw new Error("This task changed during approval. Refresh its recorded status.");
-      const result = await withPromiseTimeout(api.admit({ ...target(review.workGeneration), reviewId: review.reviewId, resolution }), ...hostedRequestTimeout);
+        throw new Error("This task changed during approval. Refresh cloud status.");
+      const result = await boundedHostedRequest(api.admit({ ...target(review.workGeneration), reviewId: review.reviewId, resolution }));
       if (!current()) return;
-      retainResult(result, review.admission.binding); setReview(undefined); setUncertain(result.reconcileRequired); await withPromiseTimeout(onChanged(), ...hostedRequestTimeout);
+      retainResult(result, review.admission.binding); setReview(undefined); setUncertain(result.reconcileRequired); await boundedHostedRequest(onChanged());
     })} />}
   </div>;
 }

@@ -493,12 +493,12 @@ pub async fn collaboration_command(
             // agent workspace before the dispatch binding can proceed.
             if let Command::BindWork {
                 id,
+                generation,
                 attachments: Some(refs),
                 ..
             } = &request.command
             {
-                let item = repo::get::<Work>(conn, store, &scope.private, Kind::Work, id)?
-                    .ok_or_else(|| invalid("The assignment is unavailable."))?;
+                let item = work::current(&ctx, id, *generation, None)?;
                 work::verify_attachment_files(
                     computers.as_deref(),
                     scope.data.workspace_id(),
@@ -510,9 +510,15 @@ pub async fn collaboration_command(
                 Command::StartWork {
                     id,
                     agent_id,
+                    recipient_ids,
                     attachments: Some(refs),
                     ..
                 } => {
+                    let existing = repo::get::<Work>(conn, store, &scope.private, Kind::Work, id)?;
+                    work::require_local(profile(&profiles, agent_id)?, existing.as_ref())?;
+                    for recipient in recipient_ids.iter().flatten() {
+                        work::require_local(profile(&profiles, recipient)?, None)?;
+                    }
                     work::verify_attachment_files(
                         computers.as_deref(),
                         scope.data.workspace_id(),

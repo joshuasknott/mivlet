@@ -31,6 +31,7 @@ vi.mock("../lib/workspace-execution", async (importOriginal) => {
     getSnapshot = () => snapshot;
     refresh = vi.fn(async () => undefined);
     report = vi.fn();
+    reconcileProfiles = vi.fn();
     admit = vi.fn();
     canSchedule = vi.fn(() => true);
     registerScheduled = vi.fn();

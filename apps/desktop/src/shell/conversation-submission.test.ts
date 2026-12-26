@@ -50,6 +50,8 @@ function fixture(overrides: Partial<Options> = {}) {
   const submissionScope = {
     current: {
       owner: { internalUserId: "user-1", memberId: "member-1" },
+      selection: {},
+      localRecipients: true,
       responderId: "agent-1",
       localAgentId: "agent-1",
     },
@@ -195,5 +197,34 @@ describe("conversation submission lifecycle", () => {
     await send();
     expect(service.submit).toHaveBeenCalledTimes(1);
     expect(composer.beginSubmission).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("computer selection before staging", () => {
+  it("blocks Instabox before plugin preparation, output revision or attachment staging", async () => {
+    const { options, composer, service } = fixture();
+    options.responder = { ...options.responder!, computer: {
+      kind: "instabox", machineId: "vm-123", connectionRevision: 3,
+    } };
+    await createConversationSubmission(options)();
+    expect(options.setError).toHaveBeenCalledWith(expect.stringContaining("Instabox"));
+    expect(composer.beginSubmission).not.toHaveBeenCalled();
+    expect(options.localComputer.prepareForTool).not.toHaveBeenCalled();
+    expect(options.stageOutputRevision).not.toHaveBeenCalled();
+    expect(prepareExecutionAttachments).not.toHaveBeenCalled();
+    expect(service.submit).not.toHaveBeenCalled();
+  });
+
+  it.each(["blocked", "switched-back"])("keeps the draft after selection change during refresh (%s)", async state => {
+    const { options, composer, submissionScope, service } = fixture();
+    vi.mocked(service.refresh).mockImplementationOnce(async () => {
+      submissionScope.current.localRecipients = state === "switched-back";
+      submissionScope.current.selection = {};
+    });
+    await createConversationSubmission(options)();
+    expect(options.stageOutputRevision).not.toHaveBeenCalled();
+    expect(service.submit).not.toHaveBeenCalled();
+    expect(composer.consume).not.toHaveBeenCalled();
+    expect(composer.endSubmission).toHaveBeenCalledOnce();
   });
 });

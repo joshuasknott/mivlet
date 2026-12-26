@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type {
   SearchObjectKind,
   SearchResult,
@@ -35,8 +35,7 @@ export interface WorkspaceSearchState {
 const MINIMUM_QUERY_LENGTH = 2;
 
 interface SearchPage {
-  query: string;
-  scopeKey: string;
+  scope: object;
   results: SearchResult[];
   error: string;
   truncated: boolean;
@@ -44,7 +43,7 @@ interface SearchPage {
   scanned: SearchScanSummary | null;
 }
 
-const EMPTY_PAGE: Omit<SearchPage, "query" | "scopeKey"> = {
+const EMPTY_PAGE: Omit<SearchPage, "scope"> = {
   results: [],
   error: "",
   truncated: false,
@@ -73,43 +72,22 @@ export function useWorkspaceSearch(
 
   const sequence = useRef(0);
   const kindsKey = (kinds ?? []).join(",");
-  const scopeKey = [
-    workspaceId ?? "",
-    String(dataRevision ?? ""),
-    includeArchived ? "1" : "0",
-    kindsKey,
-    limit ?? "",
-    enabled ? "1" : "0",
-  ].join("\u0000");
-  const canSearch =
-    enabled &&
-    Boolean(workspaceId) &&
-    trimmedQuery.length >= MINIMUM_QUERY_LENGTH;
-  const page =
-    canSearch &&
-    settledPage?.query === trimmedQuery &&
-    settledPage.scopeKey === scopeKey
-      ? settledPage
-      : undefined;
+  // A new identity also fences A → B → A edits and distinct revision types.
+  const scope = useMemo(() => ({}), [
+    workspaceId, dataRevision, includeArchived, kindsKey, limit, enabled, trimmedQuery,
+  ]);
+  const canSearch = enabled && !!workspaceId && trimmedQuery.length >= MINIMUM_QUERY_LENGTH;
+  const page = canSearch && settledPage?.scope === scope ? settledPage : undefined;
   const { results, error, truncated, nextCursor, scanned } = page ?? EMPTY_PAGE;
 
   const request = useCallback(
-    async (text: string, cursor?: string) => {
-      const requestedKinds = kindsKey
-        ? (kindsKey.split(",") as SearchObjectKind[])
-        : undefined;
-      if (!enabled || !workspaceId || text.length < MINIMUM_QUERY_LENGTH) {
-        sequence.current += 1;
-        setSettledPage(undefined);
-        setLoading(false);
-        return;
-      }
-      const id = sequence.current + 1;
-      sequence.current = id;
+    async (cursor?: string) => {
+      if (!canSearch || !workspaceId) return;
+      const id = ++sequence.current;
       setLoading(true);
       if (!cursor) {
         setSettledPage((current) =>
-          current?.query === text && current.error
+          current?.scope === scope && current.error
             ? { ...current, error: "" }
             : current,
         );
@@ -117,16 +95,16 @@ export function useWorkspaceSearch(
       try {
         const response = await searchWorkspace({
           workspaceId,
-          query: text,
+          query: trimmedQuery,
           includeArchived: includeArchived || undefined,
-          kinds: requestedKinds,
+          kinds: kindsKey ? (kindsKey.split(",") as SearchObjectKind[]) : undefined,
           limit,
           cursor,
         });
         if (id !== sequence.current) return;
         setSettledPage((current) => {
           let results = response.results;
-          if (cursor && current?.query === text && current.scopeKey === scopeKey) {
+          if (cursor && current?.scope === scope) {
             const seen = new Set(current.results.map(searchResultKey));
             results = [
               ...current.results,
@@ -134,8 +112,7 @@ export function useWorkspaceSearch(
             ];
           }
           return {
-            query: text,
-            scopeKey,
+            scope,
             results,
             nextCursor: response.nextCursor,
             truncated: response.truncated,
@@ -146,11 +123,10 @@ export function useWorkspaceSearch(
       } catch (caught) {
         if (id !== sequence.current) return;
         setSettledPage((current) => ({
-          ...(current?.query === text && current.scopeKey === scopeKey
+          ...(current?.scope === scope
             ? current
             : EMPTY_PAGE),
-          query: text,
-          scopeKey,
+          scope,
           error: caught instanceof Error ? caught.message : "Search failed.",
         }));
       } finally {
@@ -159,7 +135,7 @@ export function useWorkspaceSearch(
         }
       }
     },
-    [enabled, workspaceId, includeArchived, kindsKey, limit, scopeKey],
+    [canSearch, workspaceId, includeArchived, kindsKey, limit, scope, trimmedQuery],
   );
 
   useEffect(() => {
@@ -169,23 +145,23 @@ export function useWorkspaceSearch(
     setLoading(false);
     let timer: number | undefined;
     if (canSearch) {
-      if (debounceMs <= 0) void request(trimmedQuery);
-      else timer = window.setTimeout(() => void request(trimmedQuery), debounceMs);
+      if (debounceMs <= 0) void request();
+      else timer = window.setTimeout(() => void request(), debounceMs);
     }
     return () => {
       window.clearTimeout(timer);
       sequence.current += 1;
     };
-  }, [canSearch, trimmedQuery, debounceMs, request]);
+  }, [canSearch, debounceMs, request]);
 
   const loadMore = useCallback(() => {
     if (!nextCursor || loading) return;
-    void request(trimmedQuery, nextCursor);
-  }, [nextCursor, loading, request, trimmedQuery]);
+    void request(nextCursor);
+  }, [nextCursor, loading, request]);
 
   const refresh = useCallback(() => {
-    if (page) void request(trimmedQuery);
-  }, [request, page, trimmedQuery]);
+    if (page) void request();
+  }, [request, page]);
 
   const reset = useCallback(() => {
     sequence.current += 1;

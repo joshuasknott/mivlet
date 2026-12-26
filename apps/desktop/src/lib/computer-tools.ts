@@ -3,14 +3,23 @@ import { registeredToolSpecs, isProtectedSecretTool } from "@mivlet/connectors/n
 import { computerVisionUnavailableReason, supportsSharedComputerTools } from "@mivlet/connectors/native-api/computer-vision";
 import type { DesktopToolExecutorOptions } from "./desktop-tool-options";
 
+type Scope = Partial<NonNullable<DesktopToolExecutorOptions["localComputer"]>>;
+
+export function sameComputer(admitted: Scope, current?: Scope) {
+  return !!current && (["workspaceId", "agentId", "computerId", "generation"] as const)
+    .every(key => current[key] === admitted[key]);
+}
+
 /** The same captured authority fence for file tools and native artifact egress. */
 export function computerAuthorityCurrent(
   admitted: Partial<NonNullable<DesktopToolExecutorOptions["localComputer"]>> | undefined,
   current: DesktopToolExecutorOptions["localComputer"],
 ): boolean {
   return Boolean(admitted?.ready && admitted.controller === "agent" && Number.isSafeInteger(admitted.generation)
+    && (admitted.generation ?? 0) > 0 && admitted.computerId?.trim()
+    && admitted.workspaceId?.trim() && admitted.agentId?.trim()
     && current?.ready && current.controller === "agent"
-    && (["workspaceId", "agentId", "generation"] as const).every(key => current[key] === admitted[key]));
+    && sameComputer(admitted, current));
 }
 
 const COMPUTER_TOOLS = new Set([
