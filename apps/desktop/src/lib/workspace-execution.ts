@@ -301,17 +301,7 @@ export class WorkspaceExecution {
         void cancel().catch((error) => this.report(error));
     }
     for (const session of this.state.sessions) {
-      const current = data.work.find((work) => work.id === session.work.id);
-      if (
-        !current ||
-        current.generation !== session.work.generation ||
-        current.agentId !== session.work.agentId ||
-        current.rootId !== session.work.rootId ||
-        !this.localRoute(current, data) ||
-        !activeWork(current)
-      ) {
-        this.revoke(session);
-      }
+      if (!this.current(session, data)) this.revoke(session);
     }
     this.emit({
       data: {
@@ -396,6 +386,12 @@ export class WorkspaceExecution {
       throw error;
     }
   }
+  private failAdmission({ id, generation }: CollaborationWorkItem, reason: string) {
+    this.stopping.add(id);
+    void this.command({ action: "work-status", id, generation, status: "failed", reason })
+      .catch(error => this.report(error))
+      .finally(() => this.stopping.delete(id));
+  }
   /** Conservative app limits; native providers and the computer lease still arbitrate resources. */
   admit(
     profiles: MivletAgentProfile[],
@@ -438,20 +434,8 @@ export class WorkspaceExecution {
       if (work.workspaceId !== this.workspaceId) continue;
       const blocked = !this.localRoute(work) || (profile && !usesLocalComputer(profile));
       if (!profile || !model || !provider || blocked) {
-        this.stopping.add(work.id);
-        void this.command({
-          action: "work-status",
-          id: work.id,
-          generation: work.generation,
-          status: "failed",
-          reason: blocked
-            ? "This computer selection cannot run Work here. Instabox execution is unavailable."
-            : !profile
-            ? "This teammate was removed. Choose a current participant."
-            : "The saved provider or model is unavailable. Reconnect it and explicitly continue.",
-        })
-          .catch((error) => this.report(error))
-          .finally(() => this.stopping.delete(work.id));
+        this.failAdmission(work, blocked ? "Instabox Work is unavailable."
+          : !profile ? "This teammate was removed." : "Reconnect the saved provider or model before continuing.");
         continue;
       }
       const limit =
@@ -484,17 +468,7 @@ export class WorkspaceExecution {
         root.turnCount >= root.maxTurns ||
         root.tokenUsage >= root.maxTokens
       ) {
-        this.stopping.add(work.id);
-        void this.command({
-          action: "work-status",
-          id: work.id,
-          generation: work.generation,
-          status: "failed",
-          reason:
-            "The exchange reached its turn or usage budget. Review saved results before explicitly continuing.",
-        })
-          .catch((error) => this.report(error))
-          .finally(() => this.stopping.delete(work.id));
+        this.failAdmission(work, "Turn or usage limit reached. Review results before continuing.");
         continue;
       }
       sessions.push({
@@ -535,8 +509,8 @@ export class WorkspaceExecution {
     session.approvalIds.add(id);
     this.emit();
   }
-  current(session: ExecutionSession) {
-    const work = this.state.data.work.find(
+  current(session: ExecutionSession, data = this.state.data) {
+    const work = data.work.find(
       (work) => work.id === session.work.id,
     );
     return (
@@ -546,7 +520,7 @@ export class WorkspaceExecution {
       Boolean(
         work && work.agentId === session.work.agentId &&
           work.generation === session.work.generation && activeWork(work) &&
-          this.localRoute(work) && usesLocalComputer(session.profile),
+          work.rootId === session.work.rootId && this.localRoute(work, data) && usesLocalComputer(session.profile),
       )
     );
   }

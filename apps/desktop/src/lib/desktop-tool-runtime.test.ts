@@ -278,6 +278,36 @@ class SemanticMcpTransport {
 describe("hosted computer shell execution", () => {
   beforeEach(() => vi.clearAllMocks());
 
+  it.each(["prepare", "approval", "result"])("fences hosted execution after cancellation during %s", async phase => {
+    const args = JSON.stringify({ command: "pwd", location: "hosted" });
+    const source = buildToolApproval("Mivlet", "run-shell", args);
+    const exact = { ...source, id: "fixture-hosted" };
+    let cancelled = false;
+    runtime.prepareHosted.mockImplementationOnce(async () => {
+      cancelled = phase === "prepare";
+      return { approval: exact, proposal: {} };
+    });
+    runtime.launchHosted.mockImplementation(async () => {
+      cancelled = true;
+      return { lifecycle: "completed", exitCode: 0, stdout: "late" };
+    });
+    const queueApproval = vi.fn();
+    const execute = createDesktopToolExecutor({
+      waitForDecision: async request => {
+        if (request.id === exact.id) cancelled = phase === "approval";
+        return "granted";
+      },
+    }, {
+      shouldCancel: () => cancelled,
+      hostedComputer: { workspaceId: "workspace-a", deviceId: "device-a", agentId: "agent-a", ready: true },
+      queueApproval,
+    });
+    await expect(execute(source, args)).rejects.toThrow("cancelled");
+    expect(queueApproval).toHaveBeenCalledTimes(phase === "prepare" ? 0 : 1);
+    expect(runtime.launchHosted).toHaveBeenCalledTimes(phase === "result" ? 1 : 0);
+    expect(runtime.executeTool).not.toHaveBeenCalled();
+  });
+
   it("requires a distinct cloud confirmation and returns bounded remote output", async () => {
     const sourceApproval: ApprovalRequest = {
       id: "native-run-cloud-shell",

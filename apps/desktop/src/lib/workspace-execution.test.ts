@@ -1,3 +1,4 @@
+import { buildToolApproval } from "@mivlet/connectors/native-api/approvals";
 import { describe, expect, it, vi } from "vitest";
 import type {
   BackendProvider,
@@ -943,6 +944,34 @@ describe("Instabox Work isolation", () => {
         expect.objectContaining({ action: "work-status", id: "a", status: "failed" })));
     },
   );
+
+  it("drops a pending local write on selection change and transfers no grant to a second installation", async () => {
+    const work = fixtureWork("a");
+    const first = fixture([work]);
+    await first.service.refresh();
+    first.service.admit(agents, models, [provider], "full-access");
+    const [session] = first.service.getSnapshot().sessions;
+    const gate = first.service.approvals.acquire(session.key);
+    const approval = buildToolApproval("Codex", "write-file", '{"path":"test.txt","content":"fixture"}');
+    expect(gate.register(approval)).toBe(true);
+    const pending = gate.waitForDecision(approval);
+    first.service.reconcileProfiles([{ ...agents[0], computer }]);
+    first.service.approvals.resolveGrant(approval.id);
+    await expect(pending).rejects.toThrow("cancelled");
+    const second = fixture([JSON.parse(JSON.stringify(work))]);
+    await second.service.refresh();
+    second.service.admit(agents, models, [provider], "full-access");
+    const [local] = second.service.getSnapshot().sessions;
+    expect(second.service.current(local)).toBe(true);
+    const fresh = second.service.approvals.acquire(local.key);
+    expect(fresh.hasPending(approval.id)).toBe(false);
+    expect(fresh.register(approval)).toBe(true);
+    const decision = fresh.waitForDecision(approval);
+    first.service.approvals.resolveGrant(approval.id);
+    expect(fresh.hasPending(approval.id)).toBe(true);
+    second.service.approvals.resolveDeny(approval.id);
+    await expect(decision).resolves.toBe("denied");
+  });
 
   it.each(["stop", "dispose"])("cancels pending approvals synchronously on %s", async action => {
     const { service } = fixture([fixtureWork("a")]);
